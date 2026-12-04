@@ -4,12 +4,26 @@ import {
   deleteWithFileCleanup,
 } from "../utils/fileCleanup.js";
 
+const MAX_SEARCH_LENGTH = 100;
+
+function escapeRegex(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 export async function listNotices(req, res) {
   try {
-    const { category, search } = req.query;
+    // Only plain strings are accepted from the query (never objects/arrays).
+    const category =
+      typeof req.query.category === "string" ? req.query.category : "";
+    const search =
+      typeof req.query.search === "string"
+        ? req.query.search.trim().slice(0, MAX_SEARCH_LENGTH)
+        : "";
     const filter = {};
     if (category && category !== "All") filter.category = category;
-    if (search) filter.title = { $regex: search, $options: "i" };
+    // Escape the text so it's matched literally — a raw user-supplied regex
+    // like "(a+)+$" could make the database hang (ReDoS).
+    if (search) filter.title = { $regex: escapeRegex(search), $options: "i" };
 
     const notices = await Notice.find(filter).sort({ date: -1 });
     res.json(notices);

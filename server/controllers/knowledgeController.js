@@ -117,29 +117,40 @@ async function processDocumentIngestion(doc, buffer) {
 }
 
 // GET /api/knowledge — list all uploaded PDFs for the admin table
-export async function listKnowledgeDocs(req, res) {
-  const docs = await KnowledgeDoc.find()
-    .sort({ createdAt: -1 })
-    .populate("uploadedBy", "name email");
-  res.json({ docs });
+export async function listKnowledgeDocs(req, res, next) {
+  try {
+    const docs = await KnowledgeDoc.find()
+      .sort({ createdAt: -1 })
+      .populate("uploadedBy", "name email");
+    res.json({ docs });
+  } catch (err) {
+    next(err); // Express 4 won't catch async errors itself — avoids a crash
+  }
 }
 
 // DELETE /api/knowledge/:id — removes the Cloudinary file, all its
 // KnowledgeChunk vectors, and the KnowledgeDoc record itself.
-export async function deleteKnowledgeDoc(req, res) {
-  const doc = await KnowledgeDoc.findById(req.params.id);
-  if (!doc) {
-    return res.status(404).json({ message: "Document not found" });
+export async function deleteKnowledgeDoc(req, res, next) {
+  try {
+    const doc = await KnowledgeDoc.findById(req.params.id);
+    if (!doc) {
+      return res.status(404).json({ message: "Document not found" });
+    }
+
+    await KnowledgeChunk.deleteMany({ docId: doc._id });
+
+    // Reuses the same URL-parsing delete helper the rest of the codebase
+    // uses for faculty photos, gallery images, etc. — figures out the
+    // resource type from the Cloudinary URL itself, so it stays correct
+    // even though PDFs upload under resource_type "auto".
+    await deleteUploadedFile(doc.cloudinaryUrl);
+
+    await doc.deleteOne();
+    res.json({ message: "Deleted", id: doc._id });
+  } catch (err) {
+    if (err.name === "CastError") {
+      return res.status(404).json({ message: "Document not found" });
+    }
+    next(err); // Express 4 won't catch async errors itself — avoids a crash
   }
-
-  await KnowledgeChunk.deleteMany({ docId: doc._id });
-
-  // Reuses the same URL-parsing delete helper the rest of the codebase
-  // uses for faculty photos, gallery images, etc. — figures out the
-  // resource type from the Cloudinary URL itself, so it stays correct
-  // even though PDFs upload under resource_type "auto".
-  await deleteUploadedFile(doc.cloudinaryUrl);
-
-  await doc.deleteOne();
-  res.json({ message: "Deleted", id: doc._id });
 }

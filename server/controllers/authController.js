@@ -2,6 +2,7 @@ import crypto from "crypto";
 import Admin from "../models/Admin.js";
 import { signAdminToken } from "../config/jwt.js";
 import { setAuthCookie, clearAuthCookie } from "../config/authCookie.js";
+import { disconnectAdminSockets } from "../sockets/chatSocket.js";
 import { sendInviteEmail, sendPasswordResetEmail } from "../utils/mailer.js";
 
 function signToken(admin) {
@@ -10,7 +11,14 @@ function signToken(admin) {
     email: admin.email,
     name: admin.name,
     role: admin.role,
+    // Login version — see tokenVersion in models/Admin.js.
+    tv: admin.tokenVersion ?? 0,
   });
+}
+
+// Makes every existing login of this admin stop working immediately.
+function revokeSessions(admin) {
+  admin.tokenVersion = (admin.tokenVersion ?? 0) + 1;
 }
 
 // Single allowlist of admin fields ever sent to the client, shared by
@@ -84,10 +92,14 @@ export function logout(req, res) {
 }
 
 // GET /api/auth/me
-export async function getMe(req, res) {
-  const admin = await Admin.findById(req.admin.id);
-  if (!admin) return res.status(404).json({ message: "Admin not found" });
-  res.json({ admin: serializeAdmin(admin) });
+export async function getMe(req, res, next) {
+  try {
+    const admin = await Admin.findById(req.admin.id);
+    if (!admin) return res.status(404).json({ message: "Admin not found" });
+    res.json({ admin: serializeAdmin(admin) });
+  } catch (err) {
+    next(err);
+  }
 }
 
 // PUT /api/auth/password — any logged-in admin changes their own password
@@ -107,7 +119,11 @@ export async function changePassword(req, res) {
       return res.status(401).json({ message: "Current password is incorrect" });
 
     admin.password = newPassword;
+    // Log out every other device/browser that was using the old password,
+    // then give THIS browser a fresh login so the admin stays signed in.
+    revokeSessions(admin);
     await admin.save();
+    setAuthCookie(res, signToken(admin));
     res.json({ message: "Password updated" });
   } catch (err) {
     res
@@ -302,7 +318,10 @@ export async function resetPassword(req, res) {
     admin.password = password; // hashed automatically by the pre('save') hook
     admin.resetPasswordToken = undefined;
     admin.resetPasswordExpires = undefined;
+    // Whoever knew the old password must lose access right now.
+    revokeSessions(admin);
     await admin.save();
+    disconnectAdminSockets(admin._id);
 
     setAuthCookie(res, signToken(admin));
     res.json({
@@ -368,7 +387,10 @@ export async function updateAdminRole(req, res) {
     }
 
     target.role = role;
+    // Force a fresh login so no open session keeps the old role's access.
+    revokeSessions(target);
     await target.save();
+    disconnectAdminSockets(target._id);
     res.json({
       message: "Role updated",
       admin: {
@@ -452,6 +474,9 @@ export async function deleteAdmin(req, res) {
     }
 
     await target.deleteOne();
+    // Their login stops working on the next request (the account is gone);
+    // also cut any live-chat connection they still have open.
+    disconnectAdminSockets(target._id);
     res.json({ message: "Admin removed" });
   } catch (err) {
     res
