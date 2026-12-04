@@ -29,6 +29,12 @@ const adminSchema = new mongoose.Schema(
     resetPasswordToken: { type: String, select: false },
     resetPasswordExpires: { type: Date, select: false },
 
+    // Bumped whenever this admin's existing logins must stop working
+    // (password change/reset, role change). Every login token carries the
+    // version it was issued with, and middleware/auth.js rejects any token
+    // whose version no longer matches.
+    tokenVersion: { type: Number, default: 0 },
+
     // Per-admin live-chat handoff controls (see server/sockets/chatSocket.js).
     // available=false -> a student asking for a human is told immediately
     // that no one is available, instead of waiting out the handoff timeout.

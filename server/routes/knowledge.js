@@ -18,7 +18,9 @@ const pdfUpload = multer({
     const isPdf =
       /\.pdf$/i.test(file.originalname) || file.mimetype === "application/pdf";
     if (isPdf) return cb(null, true);
-    cb(new Error("Only PDF files are allowed"));
+    const err = new Error("Only PDF files are allowed");
+    err.status = 400; // a user mistake, not a server error — keep the message
+    cb(err);
   },
   limits: { fileSize: 20 * 1024 * 1024 }, // 20MB
 });

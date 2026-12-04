@@ -37,11 +37,11 @@ function fileFilter(req, file, cb) {
   );
   const mimeOk = ALLOWED_MIMETYPES.has(file.mimetype);
   if (extOk && mimeOk) return cb(null, true);
-  cb(
-    new Error(
-      "Only image files (jpg, png, gif, webp, avif, heic, heif), PDFs, or Word documents (doc, docx) are allowed",
-    ),
+  const err = new Error(
+    "Only image files (jpg, png, gif, webp, avif, heic, heif), PDFs, or Word documents (doc, docx) are allowed",
   );
+  err.status = 400; // a user mistake, not a server error — keep the message
+  cb(err);
 }
 
 export const upload = multer({

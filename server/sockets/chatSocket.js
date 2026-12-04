@@ -1,5 +1,6 @@
-import { verifyAdminToken } from "../config/jwt.js";
 import { getHandshakeToken } from "../config/authCookie.js";
+import { resolveAdmin } from "../middleware/auth.js";
+import { createLimiter, socketClientIp } from "../utils/rateLimiter.js";
 import ChatConversation from "../models/ChatConversation.js";
 import ChatMessage from "../models/ChatMessage.js";
 import Admin from "../models/Admin.js";
@@ -24,6 +25,31 @@ const HANDOFF_TIMEOUT_MS =
   (Number(process.env.HANDOFF_TIMEOUT_MINUTES) || 5) * 60 * 1000;
 
 const pendingHandoffTimers = new Map();
+
+// ---- Abuse limits for the public (no-login) student chat ----
+// Every student message can trigger a paid Gemini AI call, so cap how fast
+// one visitor can send. Limits are per IP (generous, since a whole campus
+// Wi-Fi can share one IP) and per chat session.
+const MAX_MESSAGE_LENGTH = 2000;
+const MAX_NAME_LENGTH = 100;
+const MAX_SESSION_ID_LENGTH = 100;
+const messagesPerIp = createLimiter({ windowMs: 60 * 1000, limit: 30 });
+const messagesPerIpHourly = createLimiter({ windowMs: 60 * 60 * 1000, limit: 300 });
+const messagesPerSession = createLimiter({ windowMs: 60 * 1000, limit: 10 });
+const joinsPerIp = createLimiter({ windowMs: 10 * 60 * 1000, limit: 60 });
+const RATE_LIMIT_MESSAGE =
+  "You're sending messages too quickly — please wait a minute and try again.";
+
+// Socket payloads are arbitrary JSON, so a "sessionId" could be an object
+// like {"$ne": null} — which MongoDB would treat as a query operator and
+// match SOMEONE ELSE's conversation. Only plain, short strings are accepted.
+function isValidSessionId(value) {
+  return (
+    typeof value === "string" &&
+    value.length > 0 &&
+    value.length <= MAX_SESSION_ID_LENGTH
+  );
+}
 
 function clearHandoffTimer(conversationId) {
   const timer = pendingHandoffTimers.get(String(conversationId));
@@ -53,6 +79,14 @@ export function notifyAdminPreferencesChanged(adminId, partial) {
   sharedAdminNsp
     .to(`admin:${adminId}`)
     .emit("admin:preferences_updated", partial);
+}
+
+// Immediately closes every live-chat connection an admin has open (used when
+// their account is deleted, their role changes or their password is reset —
+// a socket that's already connected would otherwise keep working).
+export function disconnectAdminSockets(adminId) {
+  if (!sharedAdminNsp) return;
+  sharedAdminNsp.in(`admin:${adminId}`).disconnectSockets(true);
 }
 
 function anyAdminAvailable() {
@@ -102,7 +136,7 @@ export function initChatSocket(io, { allowedOrigins = [] } = {}) {
   const adminNsp = io.of("/admin");
   sharedAdminNsp = adminNsp;
 
-  adminNsp.use((socket, next) => {
+  adminNsp.use(async (socket, next) => {
     try {
       // CORS doesn't apply to WebSocket connections, so check the Origin
       // explicitly: another website must never be able to open an admin
@@ -111,11 +145,15 @@ export function initChatSocket(io, { allowedOrigins = [] } = {}) {
       if (origin && !allowedOrigins.includes(origin)) {
         return next(new Error("Origin not allowed"));
       }
-      // Same httpOnly session cookie as the REST API.
-      const token = getHandshakeToken(socket.handshake);
-      if (!token) return next(new Error("Authentication required"));
-      const payload = verifyAdminToken(token);
-      socket.admin = payload;
+      // Same httpOnly session cookie and same database check as the REST
+      // API (deleted admins / revoked logins are refused).
+      const admin = await resolveAdmin(getHandshakeToken(socket.handshake));
+      if (!admin) return next(new Error("Invalid or expired session"));
+      // The QAA reviewer account has no access to live chat.
+      if (admin.role === "qaaVerifier") {
+        return next(new Error("This account only has access to QAA verification."));
+      }
+      socket.admin = admin;
       next();
     } catch (err) {
       next(new Error("Invalid or expired session"));
@@ -123,14 +161,25 @@ export function initChatSocket(io, { allowedOrigins = [] } = {}) {
   });
 
   io.on("connection", (socket) => {
-    socket.on("student:join", async ({ sessionId, studentName }) => {
-      if (!sessionId) return;
+    const ip = socketClientIp(socket);
+
+    socket.on("student:join", async (payload) => {
+      // payload may be anything (even null) — never destructure it blindly,
+      // a thrown error here would crash the whole server process.
+      const { sessionId, studentName } = payload || {};
+      if (!isValidSessionId(sessionId)) return;
+      if (!joinsPerIp(ip)) {
+        return socket.emit("chat:error", { message: RATE_LIMIT_MESSAGE });
+      }
       try {
         let conversation = await ChatConversation.findOne({ sessionId });
         if (!conversation) {
           conversation = await ChatConversation.create({
             sessionId,
-            studentName: studentName || "",
+            studentName:
+              typeof studentName === "string"
+                ? studentName.trim().slice(0, MAX_NAME_LENGTH)
+                : "",
           });
         }
         socket.join(conversationRoom(sessionId));
@@ -154,8 +203,22 @@ export function initChatSocket(io, { allowedOrigins = [] } = {}) {
       }
     });
 
-    socket.on("student:message", async ({ sessionId, text }) => {
-      if (!sessionId || !text?.trim()) return;
+    socket.on("student:message", async (payload) => {
+      const { sessionId, text } = payload || {};
+      if (!isValidSessionId(sessionId)) return;
+      if (typeof text !== "string" || !text.trim()) return;
+      if (text.length > MAX_MESSAGE_LENGTH) {
+        return socket.emit("chat:error", {
+          message: `Messages can be at most ${MAX_MESSAGE_LENGTH} characters.`,
+        });
+      }
+      if (
+        !messagesPerSession(sessionId) ||
+        !messagesPerIp(ip) ||
+        !messagesPerIpHourly(ip)
+      ) {
+        return socket.emit("chat:error", { message: RATE_LIMIT_MESSAGE });
+      }
 
       try {
         const conversation = await ChatConversation.findOne({ sessionId });
@@ -384,19 +447,25 @@ export function initChatSocket(io, { allowedOrigins = [] } = {}) {
     socket.join(`admin:${socket.admin.id}`);
 
     socket.on("admin:join_inbox", async () => {
-      const waiting = await ChatConversation.find({
-        status: "WAITING_FOR_ADMIN",
-      })
-        .sort({ lastMessageAt: -1 })
-        .limit(50);
-      const active = await ChatConversation.find({
-        status: "ADMIN",
-        assignedAdmin: socket.admin.id,
-      }).sort({ lastMessageAt: -1 });
-      socket.emit("admin:inbox_state", { waiting, active });
+      try {
+        const waiting = await ChatConversation.find({
+          status: "WAITING_FOR_ADMIN",
+        })
+          .sort({ lastMessageAt: -1 })
+          .limit(50);
+        const active = await ChatConversation.find({
+          status: "ADMIN",
+          assignedAdmin: socket.admin.id,
+        }).sort({ lastMessageAt: -1 });
+        socket.emit("admin:inbox_state", { waiting, active });
+      } catch (err) {
+        console.error("[chat] admin:join_inbox failed:", err.message);
+        socket.emit("chat:error", { message: "Couldn't load the inbox." });
+      }
     });
 
-    socket.on("admin:accept", async ({ conversationId }) => {
+    socket.on("admin:accept", async (payload) => {
+      const { conversationId } = payload || {};
       try {
         const conversation = await ChatConversation.findById(conversationId);
         if (!conversation) return;
@@ -434,8 +503,9 @@ export function initChatSocket(io, { allowedOrigins = [] } = {}) {
       }
     });
 
-    socket.on("admin:message", async ({ conversationId, text }) => {
-      if (!text?.trim()) return;
+    socket.on("admin:message", async (payload) => {
+      const { conversationId, text } = payload || {};
+      if (typeof text !== "string" || !text.trim()) return;
       try {
         const conversation = await ChatConversation.findById(conversationId);
         if (!conversation || conversation.status !== "ADMIN") return;
@@ -459,7 +529,8 @@ export function initChatSocket(io, { allowedOrigins = [] } = {}) {
       }
     });
 
-    socket.on("admin:end", async ({ conversationId }) => {
+    socket.on("admin:end", async (payload) => {
+      const { conversationId } = payload || {};
       try {
         const conversation = await ChatConversation.findById(conversationId);
         if (!conversation) return;
