@@ -1,4 +1,5 @@
-import jwt from "jsonwebtoken";
+import { verifyAdminToken } from "../config/jwt.js";
+import { getRequestToken } from "../config/authCookie.js";
 
 // A qaaVerifier account (see server/models/Admin.js) must only ever be able
 // to reach QAA endpoints (to view/verify documents) and the shared auth
@@ -10,18 +11,14 @@ import jwt from "jsonwebtoken";
 const ALLOWED_PREFIXES = ["/api/auth", "/api/qaa"];
 
 export function restrictQaaVerifier(req, res, next) {
-  const header = req.headers.authorization || "";
-  const token = header.startsWith("Bearer ") ? header.slice(7) : null;
+  const token = getRequestToken(req);
 
   // No token (or a malformed one) — nothing to restrict here. The route's
   // own requireAuth middleware will reject the request if it needed one.
   if (!token) return next();
 
   try {
-    const payload = jwt.verify(
-      token,
-      process.env.JWT_SECRET || "dev_secret_change_me",
-    );
+    const payload = verifyAdminToken(token);
 
     if (payload.role === "qaaVerifier") {
       const allowed = ALLOWED_PREFIXES.some((prefix) =>

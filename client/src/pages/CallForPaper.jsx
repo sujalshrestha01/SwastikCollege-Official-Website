@@ -8,6 +8,7 @@ import {
 } from "../api/client";
 import { Section } from "../components/Visibility";
 import SEO from "../components/SEO";
+import { sanitizeHtml } from "../utils/sanitizeHtml";
 
 function handlePreview(fileUrl) {
   previewFile(fileUrl).catch((err) =>
@@ -145,7 +146,7 @@ export default function CallForPaper() {
                 {item.description && (
                   <div
                     className="blog-content mt-3 text-sm"
-                    dangerouslySetInnerHTML={{ __html: item.description }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(item.description) }}
                   />
                 )}
 

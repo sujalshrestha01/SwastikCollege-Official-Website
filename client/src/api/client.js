@@ -9,20 +9,23 @@ const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 // Root of the API server (without /api) — used to resolve uploaded image paths like /uploads/xyz.jpg
 export const SERVER_ORIGIN = BASE_URL.replace(/\/api\/?$/, "");
 
-const TOKEN_KEY = "swastik_admin_token";
+// The admin session itself is an httpOnly cookie set by the server — this
+// code can never read it (that's the point: an injected script can't steal
+// it). This flag is only a harmless hint that someone logged in on this
+// browser, so public visitors don't trigger a pointless /auth/me call on
+// every page load. It contains no secret.
+const SESSION_HINT_KEY = "swastik_admin_logged_in";
+export function hasSessionHint() {
+  return localStorage.getItem(SESSION_HINT_KEY) === "1";
+}
+export function setSessionHint(on) {
+  if (on) localStorage.setItem(SESSION_HINT_KEY, "1");
+  else localStorage.removeItem(SESSION_HINT_KEY);
+}
 
-export function getToken() {
-  return localStorage.getItem(TOKEN_KEY);
-}
-export function setToken(token) {
-  if (token) localStorage.setItem(TOKEN_KEY, token);
-  else localStorage.removeItem(TOKEN_KEY);
-}
-
-function authHeaders() {
-  const token = getToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
+// Required by the server on every POST/PUT/PATCH/DELETE (CSRF protection —
+// see server/config/authCookie.js).
+const CSRF_HEADERS = { "X-Requested-With": "XMLHttpRequest" };
 
 // Cloudinary image-delivery URLs support inserting transformation params
 // right after "/upload/". f_auto lets Cloudinary pick the smallest format
@@ -138,9 +141,11 @@ async function apiCall(path, options = {}) {
   const isFormData = options.body instanceof FormData;
   const res = await fetch(`${BASE_URL}${path}`, {
     ...options,
+    // Send the httpOnly session cookie to the API (it's on another domain).
+    credentials: "include",
     headers: {
       ...(isFormData ? {} : { "Content-Type": "application/json" }),
-      ...authHeaders(),
+      ...CSRF_HEADERS,
       ...(options.headers || {}),
     },
   });
@@ -258,7 +263,7 @@ export function submitContactForm(payload) {
     { ok: true, demo: true },
     {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...CSRF_HEADERS },
       body: JSON.stringify(payload),
     },
   );
@@ -270,6 +275,9 @@ export function login(email, password) {
     method: "POST",
     body: JSON.stringify({ email, password }),
   });
+}
+export function logout() {
+  return apiCall("/auth/logout", { method: "POST" });
 }
 export function fetchMe() {
   return apiCall("/auth/me");

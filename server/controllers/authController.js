@@ -1,14 +1,16 @@
-import jwt from "jsonwebtoken";
 import crypto from "crypto";
 import Admin from "../models/Admin.js";
+import { signAdminToken } from "../config/jwt.js";
+import { setAuthCookie, clearAuthCookie } from "../config/authCookie.js";
 import { sendInviteEmail, sendPasswordResetEmail } from "../utils/mailer.js";
 
 function signToken(admin) {
-  return jwt.sign(
-    { id: admin._id, email: admin.email, name: admin.name, role: admin.role },
-    process.env.JWT_SECRET,
-    { expiresIn: "12h" },
-  );
+  return signAdminToken({
+    id: admin._id,
+    email: admin.email,
+    name: admin.name,
+    role: admin.role,
+  });
 }
 
 // Single allowlist of admin fields ever sent to the client, shared by
@@ -65,11 +67,20 @@ export async function login(req, res) {
     if (!valid)
       return res.status(401).json({ message: "Invalid email or password" });
 
-    const token = signToken(admin);
-    res.json({ token, admin: serializeAdmin(admin) });
+    // The token goes into an httpOnly cookie only — it is never put in the
+    // response body, so browser JavaScript never sees it.
+    setAuthCookie(res, signToken(admin));
+    res.json({ admin: serializeAdmin(admin) });
   } catch (err) {
     res.status(500).json({ message: "Login failed", error: err.message });
   }
+}
+
+// POST /api/auth/logout — clears the session cookie (JS can't delete an
+// httpOnly cookie itself, so the server has to).
+export function logout(req, res) {
+  clearAuthCookie(res);
+  res.json({ message: "Logged out" });
 }
 
 // GET /api/auth/me
@@ -206,10 +217,9 @@ export async function acceptInvite(req, res) {
     admin.inviteTokenExpires = undefined;
     await admin.save();
 
-    const token2 = signToken(admin);
+    setAuthCookie(res, signToken(admin));
     res.json({
       message: "Account activated",
-      token: token2,
       admin: {
         id: admin._id,
         name: admin.name,
@@ -294,10 +304,9 @@ export async function resetPassword(req, res) {
     admin.resetPasswordExpires = undefined;
     await admin.save();
 
-    const token2 = signToken(admin);
+    setAuthCookie(res, signToken(admin));
     res.json({
       message: "Password reset successfully",
-      token: token2,
       admin: {
         id: admin._id,
         name: admin.name,

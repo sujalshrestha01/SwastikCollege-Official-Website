@@ -8,6 +8,7 @@ import {
 } from "../api/client";
 import { Section } from "../components/Visibility";
 import SEO from "../components/SEO";
+import { sanitizeHtml } from "../utils/sanitizeHtml";
 
 export default function AuthorGuidelines() {
   const [doc, setDoc] = useState({ content: "", files: [] });
@@ -56,7 +57,7 @@ export default function AuthorGuidelines() {
           {doc.content ? (
             <div
               className="blog-content"
-              dangerouslySetInnerHTML={{ __html: doc.content }}
+              dangerouslySetInnerHTML={{ __html: sanitizeHtml(doc.content) }}
             />
           ) : (
             <p className="text-sm text-navy-400 dark:text-navy-300">

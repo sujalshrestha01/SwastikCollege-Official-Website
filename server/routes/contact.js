@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { requireAuth } from "../middleware/auth.js";
+import { pickFields } from "../middleware/cleanBody.js";
 import {
   submitInquiry,
   listInquiries,
@@ -9,7 +10,13 @@ import {
 
 const router = Router();
 
-router.post("/", submitInquiry);
+// Public endpoint: only the form's own fields are accepted (a visitor must
+// not be able to set isRead, timestamps, etc).
+router.post(
+  "/",
+  pickFields("name", "email", "phone", "program", "message"),
+  submitInquiry,
+);
 router.get("/", requireAuth, listInquiries);
 router.patch("/:id/read", requireAuth, markInquiryRead);
 router.delete("/:id", requireAuth, deleteInquiry);

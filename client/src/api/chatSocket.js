@@ -1,5 +1,5 @@
 import { io } from "socket.io-client";
-import { SERVER_ORIGIN, getToken } from "./client";
+import { SERVER_ORIGIN } from "./client";
 
 // ---------- Student-facing socket (public, no auth) ----------
 let studentSocket = null;
@@ -32,12 +32,12 @@ export function resetChatSession() {
   return id;
 }
 
-// ---------- Admin-facing socket (authenticated via the same JWT as the REST API) ----------
+// ---------- Admin-facing socket (authenticated by the same httpOnly session cookie as the REST API) ----------
 let adminSocket = null;
 export function getAdminSocket() {
   if (adminSocket) return adminSocket;
   adminSocket = io(`${SERVER_ORIGIN}/admin`, {
-    auth: { token: getToken() },
+    withCredentials: true,
     transports: ["websocket", "polling"],
   });
   return adminSocket;
