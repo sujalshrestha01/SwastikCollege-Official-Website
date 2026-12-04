@@ -1,19 +1,17 @@
-import jwt from "jsonwebtoken";
+import { verifyAdminToken } from "../config/jwt.js";
+import { getRequestToken } from "../config/authCookie.js";
 
-// Protects write routes. Admin panel sends: Authorization: Bearer <token>
+// Protects admin routes. The session token comes from the httpOnly cookie
+// set at login (see config/authCookie.js) — never from JavaScript.
 export function requireAuth(req, res, next) {
-  const header = req.headers.authorization || "";
-  const token = header.startsWith("Bearer ") ? header.slice(7) : null;
+  const token = getRequestToken(req);
 
   if (!token) {
     return res.status(401).json({ message: "Authentication required" });
   }
 
   try {
-    const payload = jwt.verify(
-      token,
-      process.env.JWT_SECRET || "dev_secret_change_me",
-    );
+    const payload = verifyAdminToken(token);
     req.admin = payload;
     next();
   } catch (err) {

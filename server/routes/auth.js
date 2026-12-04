@@ -3,6 +3,7 @@ import rateLimit from "express-rate-limit";
 import { requireAuth } from "../middleware/auth.js";
 import {
   login,
+  logout,
   getMe,
   changePassword,
   inviteAdmin,
@@ -28,6 +29,7 @@ const authLimiter = rateLimit({
 });
 
 router.post("/login", authLimiter, login);
+router.post("/logout", logout);
 router.get("/me", requireAuth, getMe);
 router.put("/password", requireAuth, changePassword);
 

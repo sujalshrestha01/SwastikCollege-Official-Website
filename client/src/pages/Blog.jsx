@@ -11,6 +11,7 @@ import { Link, useParams } from "react-router";
 import { getBlogs, getBlog, resolveImageUrl } from "../api/client";
 import { Section } from "../components/Visibility";
 import SEO, { SITE_URL, DEFAULT_OG_IMAGE } from "../components/SEO";
+import { sanitizeHtml } from "../utils/sanitizeHtml";
 
 function BlogDetail({ slug }) {
   const [post, setPost] = useState(null);
@@ -129,7 +130,7 @@ function BlogDetail({ slug }) {
 
       <div
         className="blog-content"
-        dangerouslySetInnerHTML={{ __html: post.content || "" }}
+        dangerouslySetInnerHTML={{ __html: sanitizeHtml(post.content) }}
       />
     </article>
   );

@@ -1,4 +1,5 @@
-import jwt from "jsonwebtoken";
+import { verifyAdminToken } from "../config/jwt.js";
+import { getHandshakeToken } from "../config/authCookie.js";
 import ChatConversation from "../models/ChatConversation.js";
 import ChatMessage from "../models/ChatMessage.js";
 import Admin from "../models/Admin.js";
@@ -97,18 +98,23 @@ async function saveMessage(conversationId, sender, text, sourceChunkIds = []) {
   return message;
 }
 
-export function initChatSocket(io) {
+export function initChatSocket(io, { allowedOrigins = [] } = {}) {
   const adminNsp = io.of("/admin");
   sharedAdminNsp = adminNsp;
 
   adminNsp.use((socket, next) => {
     try {
-      const token = socket.handshake.auth?.token;
+      // CORS doesn't apply to WebSocket connections, so check the Origin
+      // explicitly: another website must never be able to open an admin
+      // socket using a logged-in admin's session cookie.
+      const origin = socket.handshake.headers.origin;
+      if (origin && !allowedOrigins.includes(origin)) {
+        return next(new Error("Origin not allowed"));
+      }
+      // Same httpOnly session cookie as the REST API.
+      const token = getHandshakeToken(socket.handshake);
       if (!token) return next(new Error("Authentication required"));
-      const payload = jwt.verify(
-        token,
-        process.env.JWT_SECRET || "dev_secret_change_me",
-      );
+      const payload = verifyAdminToken(token);
       socket.admin = payload;
       next();
     } catch (err) {

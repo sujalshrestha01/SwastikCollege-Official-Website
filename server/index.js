@@ -8,6 +8,10 @@ import { fileURLToPath } from "url";
 import { createServer } from "http";
 import { Server } from "socket.io";
 import { connectDB } from "./config/db.js";
+import cookieParser from "cookie-parser";
+import { assertJwtSecret } from "./config/jwt.js";
+import { requireCsrfHeader } from "./config/authCookie.js";
+import { stripUnsafeBodyKeys } from "./middleware/cleanBody.js";
 import { initChatSocket } from "./sockets/chatSocket.js";
 import { restrictQaaVerifier } from "./middleware/restrictQaaVerifier.js";
 import authRouter from "./routes/auth.js";
@@ -34,6 +38,9 @@ import knowledgeRouter from "./routes/knowledge.js";
 import chatRouter from "./routes/chat.js";
 import adminPushRouter from "./routes/adminPush.js";
 
+// Refuse to boot without a strong JWT secret (there is no insecure fallback).
+assertJwtSecret();
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const app = express();
@@ -51,10 +58,22 @@ app.use(
         return callback(null, true);
       callback(new Error("Not allowed by CORS"));
     },
+    // Lets the college website send the httpOnly admin session cookie.
+    credentials: true,
   }),
 );
 
 app.use(express.json({ limit: "5mb" }));
+app.use(cookieParser());
+
+// The session cookie is sent automatically, so every state-changing request
+// must also carry a custom header that only the college's own website can
+// add (see config/authCookie.js) — blocks cross-site request forgery.
+app.use("/api", requireCsrfHeader);
+
+// Drop Mongo operator keys ($set, $unset, ...) and server-managed fields
+// (_id, createdAt, ...) from every request body before any route sees it.
+app.use(stripUnsafeBodyKeys);
 
 // Must run before any route is mounted so a qaaVerifier token is blocked
 // from every endpoint except /api/auth and /api/qaa, no matter which
@@ -135,9 +154,10 @@ const io = new Server(httpServer, {
         return callback(null, true);
       callback(new Error("Not allowed by CORS"));
     },
+    credentials: true,
   },
 });
-initChatSocket(io);
+initChatSocket(io, { allowedOrigins });
 
 connectDB().then(() => {
   httpServer.listen(PORT, () => {

@@ -5,7 +5,13 @@ import {
   useState,
   useCallback,
 } from "react";
-import { getToken, setToken, fetchMe, login as apiLogin } from "../api/client";
+import {
+  hasSessionHint,
+  setSessionHint,
+  fetchMe,
+  login as apiLogin,
+  logout as apiLogout,
+} from "../api/client";
 import { disablePushNotifications, enablePushNotifications } from "../api/push";
 
 const AuthContext = createContext(null);
@@ -15,8 +21,13 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   const loadSession = useCallback(async () => {
-    const token = getToken();
-    if (!token) {
+    // Remove the token older versions stored in localStorage (readable by
+    // any script on the page — the reason sessions moved to a cookie).
+    localStorage.removeItem("swastik_admin_token");
+
+    // The session cookie is httpOnly (unreadable here), so only ask the
+    // server if this browser has logged in before.
+    if (!hasSessionHint()) {
       setLoading(false);
       return;
     }
@@ -24,7 +35,7 @@ export function AuthProvider({ children }) {
       const { admin } = await fetchMe();
       setAdmin(admin);
     } catch {
-      setToken(null);
+      setSessionHint(false);
       setAdmin(null);
     } finally {
       setLoading(false);
@@ -36,8 +47,21 @@ export function AuthProvider({ children }) {
   }, [loadSession]);
 
   async function login(email, password) {
-    const { token, admin } = await apiLogin(email, password);
-    setToken(token);
+    await apiLogin(email, password);
+
+    // The server put the session in an httpOnly cookie. Confirm the browser
+    // actually kept it — very old browsers or strict privacy settings can
+    // block it, and without this check login would look successful while
+    // every admin action then failed with "Authentication required".
+    let admin;
+    try {
+      ({ admin } = await fetchMe());
+    } catch {
+      throw new Error(
+        "Signed in, but your browser blocked the login cookie. Please update your browser or allow cookies for this site, then try again.",
+      );
+    }
+    setSessionHint(true);
     setAdmin(admin);
 
     // The toggle already says "on" (that flag lives on the account, not
@@ -64,7 +88,13 @@ export function AuthProvider({ children }) {
     } catch {
       // Best-effort — don't block logout if this fails (e.g. offline).
     }
-    setToken(null);
+    // Only the server can delete an httpOnly cookie.
+    try {
+      await apiLogout();
+    } catch {
+      // Best-effort — the cookie still expires on its own after 12h.
+    }
+    setSessionHint(false);
     setAdmin(null);
   }
 
