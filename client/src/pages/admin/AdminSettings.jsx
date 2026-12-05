@@ -24,7 +24,7 @@ import {
   BookOpenCheck,
 } from "lucide-react";
 
-import { Link as RouterLink, useSearchParams } from "react-router";
+import { Link as RouterLink, useLocation, useSearchParams } from "react-router";
 
 import { getSettings, updateSettings, resolveImageUrl } from "../../api/client";
 
@@ -173,6 +173,7 @@ function pick(obj, keys) {
 export default function AdminSettings() {
   const { refresh } = useSettings();
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
 
   const [settings, setSettings] = useState(null);
   const [saved, setSaved] = useState(null);
@@ -196,6 +197,21 @@ export default function AdminSettings() {
       setLoading(false);
     });
   }, []);
+
+  // Links from the Website map and search can point at one card, e.g.
+  // ?tab=about#board. Scroll to it and highlight it briefly.
+  useEffect(() => {
+    if (loading || !location.hash) return;
+    const el = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+    el.classList.add("ring-2", "ring-marigold-400", "ring-offset-2");
+    const t = setTimeout(
+      () => el.classList.remove("ring-2", "ring-marigold-400", "ring-offset-2"),
+      2000,
+    );
+    return () => clearTimeout(t);
+  }, [loading, location.key, location.hash, activeTab]);
 
   const dirtyTabs = useMemo(() => {
     if (!settings || !saved) return new Set();
@@ -469,6 +485,7 @@ function GeneralTab({ settings, set }) {
   return (
     <>
       <Card
+        id="identity"
         title="College identity"
         description="Name and logo used in the navbar, footer and page titles."
       >
@@ -512,6 +529,7 @@ function GeneralTab({ settings, set }) {
       </Card>
 
       <Card
+        id="announcement"
         title="Announcement bar"
         description="The scrolling strip at the very top of every page."
       >
@@ -531,7 +549,7 @@ function GeneralTab({ settings, set }) {
         </div>
       </Card>
 
-      <Card title="Footer" description="Shown at the bottom of every page.">
+      <Card id="footer" title="Footer" description="Shown at the bottom of every page.">
         <Field label="Footer note">
           <Input
             value={settings.footerNote}
@@ -550,7 +568,8 @@ function GeneralTab({ settings, set }) {
 function HomepageTab({ settings, set, setListItem, addListItem, removeListItem }) {
   return (
     <>
-      <Card title="1. Hero section" description="The large banner at the top of the homepage.">
+      <Card id="hero"
+        title="1. Hero section" description="The large banner at the top of the homepage.">
         <div className="space-y-4">
           <Field label="Headline">
             <Input
@@ -603,6 +622,7 @@ function HomepageTab({ settings, set, setListItem, addListItem, removeListItem }
       </Card>
 
       <Card
+        id="status-card"
         title="2. Hero status card"
         description="The terminal-style card next to the hero headline. Leave 'Value' blank on college/affiliation/contact rows to fill it in automatically from the General and Contact tabs."
         action={
@@ -643,6 +663,7 @@ function HomepageTab({ settings, set, setListItem, addListItem, removeListItem }
       </Card>
 
       <Card
+        id="why-choose-us"
         title="3. Why Choose Us cards"
         description="The feature cards under 'Why Choose Us?'."
         action={
@@ -734,7 +755,8 @@ function HomepageTab({ settings, set, setListItem, addListItem, removeListItem }
 function AboutTab({ settings, set, setAboutList, setLeadership }) {
   return (
     <>
-      <Card title="1. Introduction" description="The summary at the top of the About page.">
+      <Card id="intro"
+        title="1. Introduction" description="The summary at the top of the About page.">
         <Field label="About summary">
           <Textarea
             rows={3}
@@ -744,7 +766,8 @@ function AboutTab({ settings, set, setAboutList, setLeadership }) {
         </Field>
       </Card>
 
-      <Card title="2. Mission & vision">
+      <Card id="mission-vision"
+        title="2. Mission & vision">
         <div className="space-y-4">
           <Field label="Mission statement">
             <Textarea
@@ -765,6 +788,7 @@ function AboutTab({ settings, set, setAboutList, setLeadership }) {
       </Card>
 
       <Card
+        id="board"
         title="3. Board of Directors"
         description="Use the arrows to set the order shown on the website. Click the pencil to edit a member."
       >
@@ -850,6 +874,7 @@ function AboutTab({ settings, set, setAboutList, setLeadership }) {
       </Card>
 
       <Card
+        id="values"
         title="4. Core values"
         description="The 'What Sets Us Apart' cards, in display order."
       >
@@ -938,6 +963,7 @@ function AboutTab({ settings, set, setAboutList, setLeadership }) {
       </Card>
 
       <Card
+        id="timeline"
         title="5. Our Journey timeline"
         description="Milestones in the order they appear, usually oldest first."
       >
@@ -988,7 +1014,8 @@ function AboutTab({ settings, set, setAboutList, setLeadership }) {
         />
       </Card>
 
-      <Card title="6. Leadership quote" description="The featured quote at the end of the About page.">
+      <Card id="leadership"
+        title="6. Leadership quote" description="The featured quote at the end of the About page.">
         <div className="space-y-4">
           <Field label="Quote">
             <Textarea
@@ -1035,7 +1062,7 @@ const SOCIAL_FIELDS = [
 function ContactTab({ settings, set, setNested }) {
   return (
     <>
-      <Card title="Contact information">
+      <Card id="contact-info" title="Contact information">
         <div className="grid md:grid-cols-2 gap-4">
           <Field label="Address">
             <Input
@@ -1079,6 +1106,7 @@ function ContactTab({ settings, set, setNested }) {
       </Card>
 
       <Card
+        id="social"
         title="Social media links"
         description="Shown as icons in the footer. Leave a field blank to hide that icon."
       >
@@ -1117,7 +1145,8 @@ function SeasonalTab({ settings, setNested }) {
 
   return (
     <Card
-      title="Dashain theme"
+      id="dashain"
+        title="Dashain theme"
       description="Seasonal kite decorations on the homepage."
     >
       <div className="space-y-5">
