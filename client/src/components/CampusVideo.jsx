@@ -11,15 +11,23 @@ import fallbackPoster from "../../assets/aboutus1.webp";
 // To keep it light:
 //  - a still image (poster) shows first; the video file is only requested
 //    when the section comes near the screen;
-//  - phones, data-saver mode and "reduce motion" get the still image only;
+//  - phones get a smaller copy of the built-in video (540p, ~6 MB instead
+//    of 720p, ~10 MB), which looks the same on a small screen;
+//  - data-saver mode and "reduce motion" get the still image only;
 //  - the video pauses while it's scrolled out of view.
+
+const BUILT_IN_VIDEO = "/videos/campus.mp4";
+const BUILT_IN_VIDEO_PHONE = "/videos/campus-mobile.mp4";
 
 function shouldShowVideo() {
   if (typeof window === "undefined") return false;
-  const smallScreen = window.matchMedia("(max-width: 767px)").matches;
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const saveData = navigator.connection?.saveData === true;
-  return !smallScreen && !reducedMotion && !saveData;
+  return !reducedMotion && !saveData;
+}
+
+function isPhone() {
+  return typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches;
 }
 
 function resolveVideoUrl(url) {
@@ -41,8 +49,13 @@ export default function CampusVideo() {
   const [userPaused, setUserPaused] = useState(false);
   const [allowVideo] = useState(shouldShowVideo);
 
-  // The file shipped with the website is used unless another link is set.
-  const videoUrl = resolveVideoUrl(cv.videoUrl || "/videos/campus.mp4");
+  // The file shipped with the website is used unless another link is set;
+  // phones get its smaller copy. Chosen once, so resizing the window
+  // doesn't swap files mid-play.
+  const [phone] = useState(isPhone);
+  const videoUrl = resolveVideoUrl(
+    cv.videoUrl || (phone ? BUILT_IN_VIDEO_PHONE : BUILT_IN_VIDEO),
+  );
   const poster = cv.posterUrl
     ? resolveImageUrl(cv.posterUrl, { width: 1600 })
     : fallbackPoster;

@@ -776,10 +776,10 @@ function HomepageTab({
 
           <Field
             label="Video link"
-            hint="Usually /videos/campus.mp4 (a file added to the website by a developer). Keep the video short and under about 8 MB. Leave blank to show only the still image."
+            hint="Leave blank to use the campus video built into the website (phones get a smaller copy of it automatically). Only put a link here to play a different video; that one is used on phones and laptops alike, so keep it under about 10 MB."
           >
             <Input
-              placeholder="/videos/campus.mp4"
+              placeholder="Blank = built-in campus video"
               value={settings.campusVideo?.videoUrl || ""}
               onChange={(e) => setNested("campusVideo", "videoUrl", e.target.value)}
             />
