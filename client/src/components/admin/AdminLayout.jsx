@@ -548,7 +548,7 @@ export default function AdminLayout() {
               {admin?.name} · {admin?.role}
             </p>
           </div>
-          <div className="flex flex-1 justify-center sm:justify-end lg:justify-center">
+          <div className="flex flex-1 justify-center">
             {!isQaaVerifier && <AdminSearch />}
           </div>
           <LiveChatStatusControls hidden={isQaaVerifier} />

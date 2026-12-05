@@ -21,6 +21,7 @@ export default {
           700: '#1B2A4A',
           800: '#131F38',
           900: '#0C1526',
+          950: '#070D18',
         },
         marigold: {
           DEFAULT: '#E8A33D',
