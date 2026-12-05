@@ -144,3 +144,35 @@ nav {
 .blog-content a {
   text-decoration: underline;
 }
+/* ---------------------------------------------------------------- */
+/* Homepage hero                                                     */
+/* ---------------------------------------------------------------- */
+
+/* Slow zoom on hero photos ("Ken Burns"). */
+@keyframes hero-zoom {
+  from { transform: scale(1); }
+  to   { transform: scale(1.1) translate3d(-1%, -1%, 0); }
+}
+.hero-zoom {
+  animation: hero-zoom 20s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+/* Hero text and card rise into place one after another on load. */
+@keyframes hero-rise {
+  from { opacity: 0; transform: translate3d(0, 18px, 0); }
+  to   { opacity: 1; transform: none; }
+}
+.hero-rise {
+  animation: hero-rise 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Carousel indicator fills up while a slide is showing. */
+@keyframes hero-progress {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+.hero-progress {
+  transform-origin: left;
+  animation: hero-progress linear both;
+}

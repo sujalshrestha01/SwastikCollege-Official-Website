@@ -33,6 +33,8 @@ function isDashainActive(theme) {
 
 // Hero photos fill the screen width; 1920px is sharp on large monitors.
 const HERO_WIDTH = 1920;
+// How long each carousel slide stays before the next one fades in.
+const SLIDE_MS = 6000;
 
 function HeroBackground({ images }) {
   const [index, setIndex] = useState(0);
@@ -46,7 +48,7 @@ function HeroBackground({ images }) {
 
     const timer = setInterval(() => {
       setIndex((i) => (i + 1) % images.length);
-    }, 5000);
+    }, SLIDE_MS);
 
     return () => clearInterval(timer);
   }, [images.length]);
@@ -66,15 +68,19 @@ function HeroBackground({ images }) {
       {images.map((src, i) => (
         <div
           key={src + i}
-          className="absolute inset-0 opacity-[0.4] transition-opacity duration-1000 ease-in-out"
-          style={{
-            backgroundImage: loaded.has(i) ? `url(${src})` : undefined,
-            backgroundPosition: "center center",
-            backgroundSize: "cover",
-            opacity: i === index ? 0.6 : 0,
-          }}
+          className="absolute inset-0 overflow-hidden transition-opacity duration-[1500ms] ease-in-out"
+          style={{ opacity: i === index ? 1 : 0 }}
           aria-hidden
-        />
+        >
+          <div
+            className="hero-zoom absolute inset-0"
+            style={{
+              backgroundImage: loaded.has(i) ? `url(${src})` : undefined,
+              backgroundPosition: "center center",
+              backgroundSize: "cover",
+            }}
+          />
+        </div>
       ))}
 
       {images.length > 1 && (
@@ -84,12 +90,19 @@ function HeroBackground({ images }) {
               key={i}
               onClick={() => setIndex(i)}
               aria-label={`Show slide ${i + 1}`}
-              className={`h-1.5 rounded-full transition-all ${
-                i === index
-                  ? "w-6 bg-marigold-400"
-                  : "w-1.5 bg-navy-300/60 hover:bg-navy-200"
+              aria-current={i === index}
+              className={`relative h-1.5 overflow-hidden rounded-full transition-all duration-300 ${
+                i === index ? "w-10 bg-white/25" : "w-1.5 bg-white/40 hover:bg-white/70"
               }`}
-            />
+            >
+              {i === index && (
+                <span
+                  key={index}
+                  className="hero-progress absolute inset-0 rounded-full bg-marigold-400"
+                  style={{ animationDuration: `${SLIDE_MS}ms` }}
+                />
+              )}
+            </button>
           ))}
         </div>
       )}
@@ -117,8 +130,15 @@ export default function Hero() {
     <section className="relative overflow-hidden bg-navy-900 text-paper">
       <HeroBackground images={images} />
 
+      {/* Darken the photo enough for the text to stay readable: stronger on
+          the left behind the headline, lighter on the right so the photo
+          shows through, and a soft fade at the bottom into the next section. */}
       <div
-        className="absolute inset-0 bg-gradient-to-r from-navy-900 via-navy-900/20 to-navy-900/10"
+        className="absolute inset-0 bg-navy-900/70 lg:bg-transparent lg:bg-gradient-to-r lg:from-navy-900/95 lg:via-navy-900/70 lg:to-navy-900/25"
+        aria-hidden
+      />
+      <div
+        className="absolute inset-0 bg-gradient-to-t from-navy-900/80 via-transparent to-navy-900/30"
         aria-hidden
       />
 
@@ -149,26 +169,38 @@ export default function Hero() {
 
 <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 py-28 sm:py-36 grid lg:grid-cols-2 gap-12 items-center">
           <div>
-          <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.4rem] leading-[1.08] font-medium drop-shadow-[0_2px_12px_rgba(0,0,0,0.35)]">
+          <h1
+            className="hero-rise font-display text-4xl sm:text-5xl lg:text-[3.4rem] leading-[1.08] font-medium drop-shadow-[0_2px_12px_rgba(0,0,0,0.35)]"
+            style={{ animationDelay: "100ms" }}
+          >
             {settings.heroHeadline}
           </h1>
 
-          <p className="mt-6 text-white/90 text-base sm:text-lg max-w-xl">
+          <p
+            className="hero-rise mt-6 text-white/90 text-base sm:text-lg max-w-xl"
+            style={{ animationDelay: "300ms" }}
+          >
             {settings.heroSubheadline}
           </p>
 
-          <div className="mt-8 flex flex-wrap items-center gap-4">
+          <div
+            className="hero-rise mt-8 flex flex-wrap items-center gap-4"
+            style={{ animationDelay: "450ms" }}
+          >
             <Link
               to="/contact"
-              className="inline-flex items-center gap-2 bg-marigold-500 hover:bg-marigold-600 text-navy-900 font-semibold px-6 py-3 rounded-full transition-colors"
+              className="group inline-flex items-center gap-2 bg-marigold-500 hover:bg-marigold-400 text-navy-900 font-semibold px-6 py-3 rounded-full shadow-lg shadow-marigold-500/25 transition-all hover:-translate-y-0.5 hover:shadow-xl hover:shadow-marigold-500/30"
             >
               Apply for Admission
-              <ArrowUpRight size={18} />
+              <ArrowUpRight
+                size={18}
+                className="transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+              />
             </Link>
 
             <Link
               to={settings.heroCtaLink || "/programs"}
-              className="inline-flex items-center gap-2 border-2 border-navy-300 bg-black/10 backdrop-blur-md hover:border-marigold-500 text-paper px-6 py-3 rounded-full transition-all text-sm font-medium"
+              className="inline-flex items-center gap-2 border border-white/30 bg-white/10 backdrop-blur-md hover:bg-white/20 hover:border-white/50 text-paper px-6 py-3 rounded-full transition-all text-sm font-medium"
             >
               {settings.heroCtaText || "Explore Programs"}
             </Link>
@@ -176,8 +208,11 @@ export default function Hero() {
         </div>
 
         <Section page="home" section="heroStatusLog">
-          <div className="bg-navy-800/70 border border-navy-600 rounded-2xl p-5 font-mono text-xs sm:text-sm">
-            <div className="flex items-center gap-1.5 pb-3 mb-3 border-b border-navy-600">
+          <div
+            className="hero-rise bg-navy-900/55 backdrop-blur-xl border border-white/10 rounded-2xl p-5 font-mono text-xs sm:text-sm shadow-2xl shadow-black/30"
+            style={{ animationDelay: "600ms" }}
+          >
+            <div className="flex items-center gap-1.5 pb-3 mb-3 border-b border-white/10">
               <span className="w-2.5 h-2.5 rounded-full bg-marigold-300/70" />
               <span className="w-2.5 h-2.5 rounded-full bg-teal-400/70" />
               <span className="w-2.5 h-2.5 rounded-full bg-navy-300/70" />
