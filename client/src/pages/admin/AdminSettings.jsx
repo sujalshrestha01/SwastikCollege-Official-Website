@@ -15,11 +15,18 @@ import {
   Sparkles,
   SlidersHorizontal,
   ExternalLink,
+  GraduationCap,
+  Lightbulb,
+  HeartHandshake,
+  Trophy,
+  Target,
+  Compass,
+  BookOpenCheck,
 } from "lucide-react";
 
 import { Link as RouterLink, useSearchParams } from "react-router";
 
-import { getSettings, updateSettings } from "../../api/client";
+import { getSettings, updateSettings, resolveImageUrl } from "../../api/client";
 
 import {
   Card,
@@ -36,6 +43,7 @@ import {
 import ImageUpload from "../../components/admin/ImageUpload";
 import { useSettings } from "../../context/SettingsContext";
 import HeroCarouselUpload from "../../components/admin/HeroCarouselUpload";
+import ItemList from "../../components/admin/ItemList";
 
 const ICON_OPTIONS = [
   "GraduationCap",
@@ -49,6 +57,31 @@ const ICON_OPTIONS = [
 ];
 
 const COLOR_OPTIONS = ["blue", "emerald", "amber", "rose"];
+
+const VALUE_ICONS = {
+  GraduationCap,
+  Users: UsersIcon,
+  Lightbulb,
+  HeartHandshake,
+  Trophy,
+  Target,
+  Compass,
+  BookOpenCheck,
+};
+
+const COLOR_SWATCH = {
+  blue: "bg-blue-500",
+  emerald: "bg-emerald-500",
+  amber: "bg-amber-500",
+  rose: "bg-rose-500",
+};
+
+const COLOR_CHIP = {
+  blue: "bg-blue-100 text-blue-700",
+  emerald: "bg-emerald-100 text-emerald-700",
+  amber: "bg-amber-100 text-amber-700",
+  rose: "bg-rose-100 text-rose-700",
+};
 
 // Each tab lists the settings keys it edits, so we can show which tabs have
 // unsaved changes. Within a tab, cards follow the order they appear on the site.
@@ -124,6 +157,15 @@ const TABS = [
 
 const TAB_IDS = TABS.map((t) => t.id);
 
+// The website sorts board members by their `order` number; sort the same way
+// here so the admin list matches what visitors see.
+function sortBoard(s) {
+  const board = s?.about?.boardOfDirectors;
+  if (!Array.isArray(board)) return s;
+  const sorted = [...board].sort((a, b) => (a?.order || 0) - (b?.order || 0));
+  return { ...s, about: { ...s.about, boardOfDirectors: sorted } };
+}
+
 function pick(obj, keys) {
   return JSON.stringify(keys.map((k) => obj?.[k] ?? null));
 }
@@ -147,7 +189,8 @@ export default function AdminSettings() {
   }
 
   useEffect(() => {
-    getSettings().then((s) => {
+    getSettings().then((raw) => {
+      const s = sortBoard(raw);
       setSettings(s);
       setSaved(s);
       setLoading(false);
@@ -207,32 +250,11 @@ export default function AdminSettings() {
     }));
   }
 
-  // Helpers for arrays inside settings.about (timeline, values, boardOfDirectors).
-  function setAboutField(section, idx, field, value) {
-    setSettings((prev) => {
-      const list = [...(prev.about?.[section] || [])];
-      list[idx] = { ...list[idx], [field]: value };
-      return { ...prev, about: { ...prev.about, [section]: list } };
-    });
-  }
-
-  function addAboutItem(section, empty) {
+  // Replace a whole list inside settings.about (timeline, values, boardOfDirectors).
+  function setAboutList(section, list) {
     setSettings((prev) => ({
       ...prev,
-      about: {
-        ...prev.about,
-        [section]: [...(prev.about?.[section] || []), empty],
-      },
-    }));
-  }
-
-  function removeAboutItem(section, idx) {
-    setSettings((prev) => ({
-      ...prev,
-      about: {
-        ...prev.about,
-        [section]: (prev.about?.[section] || []).filter((_, i) => i !== idx),
-      },
+      about: { ...prev.about, [section]: list },
     }));
   }
 
@@ -251,7 +273,7 @@ export default function AdminSettings() {
     setMessage(null);
 
     try {
-      const updated = await updateSettings(settings);
+      const updated = sortBoard(await updateSettings(settings));
       setSettings(updated);
       setSaved(updated);
       await refresh();
@@ -281,9 +303,7 @@ export default function AdminSettings() {
     setListItem,
     addListItem,
     removeListItem,
-    setAboutField,
-    addAboutItem,
-    removeAboutItem,
+    setAboutList,
     setLeadership,
   };
 
@@ -402,6 +422,42 @@ function ShortcutLink({ to, icon: Icon, children }) {
       </span>
       <ExternalLink size={14} className="text-navy-300" />
     </RouterLink>
+  );
+}
+
+function Avatar({ url, name }) {
+  if (url) {
+    return (
+      <img
+        src={resolveImageUrl(url)}
+        alt=""
+        className="h-10 w-10 shrink-0 rounded-full object-cover bg-navy-100"
+      />
+    );
+  }
+  const initials = (name || "?")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join("");
+  return (
+    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-navy-100 text-xs font-semibold text-navy-600">
+      {initials || "?"}
+    </span>
+  );
+}
+
+function ValueIcon({ icon, colorKey }) {
+  const Icon = VALUE_ICONS[icon] || GraduationCap;
+  return (
+    <span
+      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${
+        COLOR_CHIP[colorKey] || COLOR_CHIP.blue
+      }`}
+    >
+      <Icon size={18} />
+    </span>
   );
 }
 
@@ -675,14 +731,7 @@ function HomepageTab({ settings, set, setListItem, addListItem, removeListItem }
 /* About                                                               */
 /* ------------------------------------------------------------------ */
 
-function AboutTab({
-  settings,
-  set,
-  setAboutField,
-  addAboutItem,
-  removeAboutItem,
-  setLeadership,
-}) {
+function AboutTab({ settings, set, setAboutList, setLeadership }) {
   return (
     <>
       <Card title="1. Introduction" description="The summary at the top of the About page.">
@@ -717,242 +766,226 @@ function AboutTab({
 
       <Card
         title="3. Board of Directors"
-        action={
-          <Button
-            variant="secondary"
-            onClick={() =>
-              addAboutItem("boardOfDirectors", {
-                name: "",
-                position: "",
-                photoUrl: "",
-                description: "",
-                order: (settings.about?.boardOfDirectors?.length || 0) + 1,
-                isActive: true,
-              })
-            }
-          >
-            <Plus size={16} /> Add member
-          </Button>
-        }
+        description="Use the arrows to set the order shown on the website. Click the pencil to edit a member."
       >
-        <div className="space-y-3">
-          {(settings.about?.boardOfDirectors || []).map((member, i) => (
-            <div key={i} className="space-y-3 bg-navy-50/50 p-3 rounded-lg">
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-sm font-medium text-navy-800">
-                  {member.name || `Board member ${i + 1}`}
+        <ItemList
+          items={settings.about?.boardOfDirectors || []}
+          onChange={(list) =>
+            setAboutList(
+              "boardOfDirectors",
+              list.map((m, i) => ({ ...m, order: i + 1 })),
+            )
+          }
+          createItem={() => ({
+            name: "",
+            position: "",
+            photoUrl: "",
+            description: "",
+            isActive: true,
+          })}
+          itemLabel="member"
+          getName={(m) => m.name}
+          isDimmed={(m) => m.isActive === false}
+          renderSummary={(m, i, patch) => (
+            <div className="flex items-center gap-3">
+              <Avatar url={m.photoUrl} name={m.name} />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium text-navy-800 truncate">
+                  {m.name || <span className="text-navy-400">New member</span>}
                 </p>
-                <IconButton
-                  variant="danger"
-                  onClick={() => removeAboutItem("boardOfDirectors", i)}
-                >
-                  <Trash2 size={16} />
-                </IconButton>
+                <p className="text-xs text-navy-500 truncate">
+                  {m.position || "No position set"}
+                </p>
               </div>
-
-              <div className="grid md:grid-cols-2 gap-3">
-                <Field label="Name">
-                  <Input
-                    placeholder="e.g. Dilli Raj Khanal, Ph.D."
-                    value={member.name || ""}
-                    onChange={(e) =>
-                      setAboutField("boardOfDirectors", i, "name", e.target.value)
-                    }
-                  />
-                </Field>
-
-                <Field label="Position">
-                  <Input
-                    placeholder="e.g. Chairman"
-                    value={member.position || ""}
-                    onChange={(e) =>
-                      setAboutField("boardOfDirectors", i, "position", e.target.value)
-                    }
-                  />
-                </Field>
-              </div>
-
-              <Field label="Photo">
-                <ImageUpload
-                  value={member.photoUrl || ""}
-                  onChange={(url) =>
-                    setAboutField("boardOfDirectors", i, "photoUrl", url)
-                  }
-                  shape="square"
+              <div className="hidden sm:flex items-center gap-2 text-xs text-navy-500">
+                {m.isActive === false ? "Hidden" : "Visible"}
+                <Switch
+                  checked={m.isActive !== false}
+                  onChange={(v) => patch({ isActive: v })}
                 />
-              </Field>
-
-              <Field label="Description" hint="Optional">
-                <Textarea
-                  rows={2}
-                  value={member.description || ""}
-                  onChange={(e) =>
-                    setAboutField("boardOfDirectors", i, "description", e.target.value)
-                  }
-                />
-              </Field>
-
-              <div className="grid md:grid-cols-2 gap-3 items-end">
-                <Field label="Display order">
-                  <Input
-                    type="number"
-                    value={member.order ?? i + 1}
-                    onChange={(e) =>
-                      setAboutField(
-                        "boardOfDirectors",
-                        i,
-                        "order",
-                        Number(e.target.value),
-                      )
-                    }
-                  />
-                </Field>
-
-                <div className="pb-1.5">
-                  <ToggleRow
-                    title="Show on website"
-                    checked={member.isActive !== false}
-                    onChange={(v) =>
-                      setAboutField("boardOfDirectors", i, "isActive", v)
-                    }
-                  />
-                </div>
               </div>
             </div>
-          ))}
-        </div>
+          )}
+          renderEditor={(m, i, patch) => (
+            <div className="grid sm:grid-cols-[auto_1fr] gap-5">
+              <ImageUpload
+                label="Photo"
+                value={m.photoUrl || ""}
+                onChange={(url) => patch({ photoUrl: url })}
+                shape="circle"
+              />
+              <div className="space-y-3">
+                <div className="grid md:grid-cols-2 gap-3">
+                  <Field label="Name">
+                    <Input
+                      placeholder="e.g. Dilli Raj Khanal, Ph.D."
+                      value={m.name || ""}
+                      onChange={(e) => patch({ name: e.target.value })}
+                    />
+                  </Field>
+                  <Field label="Position">
+                    <Input
+                      placeholder="e.g. Chairman"
+                      value={m.position || ""}
+                      onChange={(e) => patch({ position: e.target.value })}
+                    />
+                  </Field>
+                </div>
+                <Field label="Short bio" hint="Optional. Shown on the member's card.">
+                  <Textarea
+                    rows={2}
+                    value={m.description || ""}
+                    onChange={(e) => patch({ description: e.target.value })}
+                  />
+                </Field>
+                <ToggleRow
+                  title="Show on website"
+                  checked={m.isActive !== false}
+                  onChange={(v) => patch({ isActive: v })}
+                />
+              </div>
+            </div>
+          )}
+        />
       </Card>
 
       <Card
         title="4. Core values"
-        description="The 'What Sets Us Apart' cards."
-        action={
-          <Button
-            variant="secondary"
-            onClick={() =>
-              addAboutItem("values", {
-                icon: "GraduationCap",
-                colorKey: "blue",
-                title: "",
-                text: "",
-              })
-            }
-          >
-            <Plus size={16} /> Add value
-          </Button>
-        }
+        description="The 'What Sets Us Apart' cards, in display order."
       >
-        <div className="space-y-3">
-          {(settings.about?.values || []).map((item, i) => (
-            <div
-              key={i}
-              className="grid md:grid-cols-[120px_100px_1fr_36px] gap-2 items-start bg-navy-50/50 p-3 rounded-lg"
-            >
-              <Select
-                value={item.icon}
-                onChange={(e) => setAboutField("values", i, "icon", e.target.value)}
-              >
-                {ICON_OPTIONS.map((opt) => (
-                  <option key={opt} value={opt}>
-                    {opt}
-                  </option>
-                ))}
-              </Select>
-
-              <Select
-                value={item.colorKey}
-                onChange={(e) =>
-                  setAboutField("values", i, "colorKey", e.target.value)
-                }
-              >
-                {COLOR_OPTIONS.map((opt) => (
-                  <option key={opt} value={opt}>
-                    {opt}
-                  </option>
-                ))}
-              </Select>
-
-              <div className="space-y-2">
+        <ItemList
+          items={settings.about?.values || []}
+          onChange={(list) => setAboutList("values", list)}
+          createItem={() => ({
+            icon: "GraduationCap",
+            colorKey: "blue",
+            title: "",
+            text: "",
+          })}
+          itemLabel="value"
+          getName={(v) => v.title}
+          renderSummary={(v) => (
+            <div className="flex items-center gap-3">
+              <ValueIcon icon={v.icon} colorKey={v.colorKey} />
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-navy-800 truncate">
+                  {v.title || <span className="text-navy-400">New value</span>}
+                </p>
+                <p className="text-xs text-navy-500 truncate">{v.text}</p>
+              </div>
+            </div>
+          )}
+          renderEditor={(v, i, patch) => (
+            <div className="space-y-4">
+              <div className="grid md:grid-cols-2 gap-4">
+                <Field label="Icon">
+                  <div className="flex flex-wrap gap-1.5">
+                    {ICON_OPTIONS.map((name) => {
+                      const Icon = VALUE_ICONS[name];
+                      const selected = v.icon === name;
+                      return (
+                        <button
+                          key={name}
+                          type="button"
+                          title={name}
+                          onClick={() => patch({ icon: name })}
+                          className={`p-2 rounded-lg border transition-colors ${
+                            selected
+                              ? "border-marigold-400 bg-marigold-50 text-navy-800"
+                              : "border-navy-100 text-navy-500 hover:border-navy-300"
+                          }`}
+                        >
+                          <Icon size={18} />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </Field>
+                <Field label="Colour">
+                  <div className="flex gap-2">
+                    {COLOR_OPTIONS.map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        title={c}
+                        onClick={() => patch({ colorKey: c })}
+                        className={`h-8 w-8 rounded-full ${COLOR_SWATCH[c]} ${
+                          v.colorKey === c
+                            ? "ring-2 ring-offset-2 ring-navy-700"
+                            : "opacity-70 hover:opacity-100"
+                        }`}
+                      />
+                    ))}
+                  </div>
+                </Field>
+              </div>
+              <Field label="Title">
                 <Input
-                  placeholder="Title"
-                  value={item.title}
-                  onChange={(e) =>
-                    setAboutField("values", i, "title", e.target.value)
-                  }
+                  value={v.title || ""}
+                  onChange={(e) => patch({ title: e.target.value })}
                 />
+              </Field>
+              <Field label="Description">
                 <Textarea
                   rows={2}
-                  placeholder="Description"
-                  value={item.text}
-                  onChange={(e) => setAboutField("values", i, "text", e.target.value)}
+                  value={v.text || ""}
+                  onChange={(e) => patch({ text: e.target.value })}
                 />
-              </div>
-
-              <IconButton
-                variant="danger"
-                onClick={() => removeAboutItem("values", i)}
-              >
-                <Trash2 size={16} />
-              </IconButton>
+              </Field>
             </div>
-          ))}
-        </div>
+          )}
+        />
       </Card>
 
       <Card
         title="5. Our Journey timeline"
-        action={
-          <Button
-            variant="secondary"
-            onClick={() =>
-              addAboutItem("timeline", { year: "", title: "", description: "" })
-            }
-          >
-            <Plus size={16} /> Add milestone
-          </Button>
-        }
+        description="Milestones in the order they appear, usually oldest first."
       >
-        <div className="space-y-3">
-          {(settings.about?.timeline || []).map((item, i) => (
-            <div
-              key={i}
-              className="grid md:grid-cols-[100px_1fr_36px] gap-2 items-start bg-navy-50/50 p-3 rounded-lg"
-            >
-              <Input
-                placeholder="Year"
-                value={item.year}
-                onChange={(e) =>
-                  setAboutField("timeline", i, "year", e.target.value)
-                }
-              />
-
-              <div className="space-y-2">
-                <Input
-                  placeholder="Title"
-                  value={item.title}
-                  onChange={(e) =>
-                    setAboutField("timeline", i, "title", e.target.value)
-                  }
-                />
+        <ItemList
+          items={settings.about?.timeline || []}
+          onChange={(list) => setAboutList("timeline", list)}
+          createItem={() => ({ year: "", title: "", description: "" })}
+          itemLabel="milestone"
+          getName={(t) => [t.year, t.title].filter(Boolean).join(" · ")}
+          renderSummary={(t) => (
+            <div className="flex items-center gap-3">
+              <span className="shrink-0 min-w-[64px] rounded-md bg-navy-50 px-2 py-1 text-center text-xs font-semibold text-navy-700">
+                {t.year || "Year"}
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-navy-800 truncate">
+                  {t.title || <span className="text-navy-400">New milestone</span>}
+                </p>
+                <p className="text-xs text-navy-500 truncate">{t.description}</p>
+              </div>
+            </div>
+          )}
+          renderEditor={(t, i, patch) => (
+            <div className="space-y-3">
+              <div className="grid md:grid-cols-[140px_1fr] gap-3">
+                <Field label="Year" hint="e.g. 2012 or Present Day">
+                  <Input
+                    value={t.year || ""}
+                    onChange={(e) => patch({ year: e.target.value })}
+                  />
+                </Field>
+                <Field label="Title">
+                  <Input
+                    value={t.title || ""}
+                    onChange={(e) => patch({ title: e.target.value })}
+                  />
+                </Field>
+              </div>
+              <Field label="Description">
                 <Textarea
                   rows={2}
-                  placeholder="Description"
-                  value={item.description}
-                  onChange={(e) =>
-                    setAboutField("timeline", i, "description", e.target.value)
-                  }
+                  value={t.description || ""}
+                  onChange={(e) => patch({ description: e.target.value })}
                 />
-              </div>
-
-              <IconButton
-                variant="danger"
-                onClick={() => removeAboutItem("timeline", i)}
-              >
-                <Trash2 size={16} />
-              </IconButton>
+              </Field>
             </div>
-          ))}
-        </div>
+          )}
+        />
       </Card>
 
       <Card title="6. Leadership quote" description="The featured quote at the end of the About page.">
