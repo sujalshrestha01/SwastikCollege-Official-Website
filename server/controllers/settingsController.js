@@ -22,6 +22,7 @@ export const VISIBILITY_SCHEMA = {
       quickAccess: "Quick Access Cards",
       whyChooseUs: "Why Choose Us",
       programsOverview: "Programs Overview",
+      campusVideo: "Campus Culture Video",
       swastikExperience: "The Swastik Experience",
       eventCountdown: "Event Countdown",
       newsEvents: "News & Events",
@@ -221,6 +222,19 @@ export async function updateSettings(req, res) {
       ) {
         await deleteUploadedFile(existing[field]);
       }
+    }
+
+    // Campus video poster image: same clean-up as the single-file fields. The
+    // video itself is a link (usually a file shipped with the site), so it is
+    // never deleted from here.
+    const oldPoster = existing.campusVideo?.posterUrl;
+    if (
+      req.body.campusVideo &&
+      "posterUrl" in req.body.campusVideo &&
+      req.body.campusVideo.posterUrl !== oldPoster &&
+      oldPoster
+    ) {
+      await deleteUploadedFile(oldPoster);
     }
 
     // heroImages is a full array replaced on each save — same diffing as Gallery.

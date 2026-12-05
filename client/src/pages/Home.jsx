@@ -1,5 +1,6 @@
 
 import Hero from "../components/Hero";
+import CampusVideo from "../components/CampusVideo";
 import { HomepageKites } from "../components/LazyKites";
 import QuickAccessCards from "../components/QuickAccessCards";
 import ProgramsOverview from "../components/ProgramsOverview";
@@ -68,6 +69,10 @@ export default function Home() {
             <Reveal>
               <ProgramsOverview />
             </Reveal>
+          </Section>
+
+          <Section page="home" section="campusVideo">
+            <CampusVideo />
           </Section>
 
           <Section page="home" section="swastikExperience">
