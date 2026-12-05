@@ -43,8 +43,9 @@ const siteSettingsSchema = new mongoose.Schema(
     ],
 
     // Homepage "campus culture" band: a silent looping video with text over it.
-    // videoUrl is usually a file shipped with the website (e.g.
-    // /videos/campus.mp4) so it doesn't use Cloudinary bandwidth.
+    // Blank videoUrl = the video shipped with the website
+    // (/videos/campus.mp4, plus /videos/campus-mobile.mp4 for phones), so
+    // it doesn't use Cloudinary bandwidth.
     campusVideo: {
       heading: {
         type: String,
