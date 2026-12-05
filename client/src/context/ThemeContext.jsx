@@ -2,24 +2,35 @@ import { createContext, useContext, useEffect, useState } from "react";
 
 const ThemeContext = createContext(null);
 
+// Where a visitor's own light/dark choice is remembered. index.html reads the
+// same key before the page draws, so a reload doesn't flash the wrong theme.
+const STORAGE_KEY = "theme";
+
 function getTimeBasedTheme() {
   const hour = new Date().getHours();
-  // const hour = 20 //test for dark mode in day 20 represemts 8
 
-  // Automatically use:
+  // Until the visitor picks a theme themselves, follow the time of day:
   // Light mode during the day: 6 AM - 6 PM
   // Dark mode during the night: 6 PM - 6 AM
   return hour >= 6 && hour < 18 ? "light" : "dark";
 }
 
+function getSavedTheme() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    return saved === "dark" || saved === "light" ? saved : null;
+  } catch {
+    return null; // storage blocked (e.g. some private browsing modes)
+  }
+}
+
 export function ThemeProvider({ children }) {
-  // When the user enters/reloads the website, always start
-  // with the automatic day/night theme.
-  //
-  // We intentionally DO NOT read the theme from localStorage here.
-  // This means a manual theme choice is NOT remembered after the
-  // user leaves the website.
-  const [theme, setTheme] = useState(() => getTimeBasedTheme());
+  // A theme the visitor picked earlier wins, including after a reload or a
+  // later visit. Otherwise start with the day/night theme.
+  const [theme, setTheme] = useState(() => getSavedTheme() || getTimeBasedTheme());
+  // True once the visitor has picked a theme. The automatic day/night switch
+  // then leaves their choice alone.
+  const [manual, setManual] = useState(() => getSavedTheme() !== null);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -31,9 +42,12 @@ export function ThemeProvider({ children }) {
     }
   }, [theme]);
 
-  // Check the time every minute so the website can automatically
-  // switch between day and night mode while the user is on the site.
+  // Check the time every minute so the website can automatically switch
+  // between day and night mode while the visitor is on the site — unless they
+  // have picked a theme themselves.
   useEffect(() => {
+    if (manual) return;
+
     const checkTime = () => {
       setTheme(getTimeBasedTheme());
     };
@@ -41,16 +55,20 @@ export function ThemeProvider({ children }) {
     const interval = setInterval(checkTime, 60 * 1000);
 
     return () => clearInterval(interval);
-  }, []);
+  }, [manual]);
 
-  // If the user manually clicks the theme button, follow their choice
-  // for the rest of their current visit.
-  //
-  // This choice is NOT saved to localStorage.
-  // Therefore, when the user leaves the website and comes back later,
-  // the theme starts again according to the current day/night time.
+  // The theme button: switch, and remember the choice in this browser.
   const toggleTheme = () => {
-    setTheme((currentTheme) => (currentTheme === "dark" ? "light" : "dark"));
+    setManual(true);
+    setTheme((currentTheme) => {
+      const next = currentTheme === "dark" ? "light" : "dark";
+      try {
+        localStorage.setItem(STORAGE_KEY, next);
+      } catch {
+        // storage blocked — the choice still applies for this visit
+      }
+      return next;
+    });
   };
 
   return (
