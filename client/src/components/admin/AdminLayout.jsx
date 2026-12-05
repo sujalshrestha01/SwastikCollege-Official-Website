@@ -520,9 +520,9 @@ export default function AdminLayout() {
         <SidebarContent />
       </aside>
 
-      {/* Mobile sidebar drawer */}
+      {/* Mobile sidebar drawer. Above the header's search box (z-50). */}
       {mobileOpen && (
-        <div className="lg:hidden fixed inset-0 z-40">
+        <div className="lg:hidden fixed inset-0 z-[60]">
           <div
             className="absolute inset-0 bg-navy-950/60 backdrop-blur-sm transition-opacity"
             onClick={() => setMobileOpen(false)}
