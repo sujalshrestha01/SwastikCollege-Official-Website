@@ -124,9 +124,13 @@ export default function Footer() {
               {/* <Hexagon className="text-marigold" size={22} fill="#1B2A4A" /> */}
               <img
                 src={
-                  settings.logoUrl ? resolveImageUrl(settings.logoUrl) : logo
+                  settings.logoUrl
+                    ? resolveImageUrl(settings.logoUrl, { width: 400 })
+                    : logo
                 }
                 alt="Logo"
+                loading="lazy"
+                decoding="async"
                 className="h-10"
               />
               {/* <span className="font-display text-lg text-paper">{settings.collegeName}</span> */}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import {
   LayoutDashboard,
@@ -586,7 +586,15 @@ export default function AdminLayout() {
           </button>
         )}
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
-          <Outlet />
+          <Suspense
+            fallback={
+              <div className="flex justify-center py-20" role="status" aria-label="Loading">
+                <span className="h-8 w-8 animate-spin rounded-full border-2 border-navy-200 border-t-marigold-500" />
+              </div>
+            }
+          >
+            <Outlet />
+          </Suspense>
         </main>
       </div>
     </div>

@@ -106,7 +106,11 @@ export default function Navbar() {
           }}
         >
           <img
-            src={settings?.logoUrl ? resolveImageUrl(settings.logoUrl) : logo}
+            src={
+              settings?.logoUrl
+                ? resolveImageUrl(settings.logoUrl, { width: 400 })
+                : logo
+            }
             alt="Logo"
             className="h-8 sm:h-9 lg:h-10 w-auto object-contain transition-all"
           />

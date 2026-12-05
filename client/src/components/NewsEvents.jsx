@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { CalendarDays, ArrowUpRight } from "lucide-react";
 import { getNotices, getEvents } from "../api/client";
 import { useSettings } from "../context/SettingsContext";
-import SectionKites from "./SectionKites";
+import { SectionKites } from "./LazyKites";
 
 function formatDate(iso) {
   return new Date(iso).toLocaleDateString("en-US", {

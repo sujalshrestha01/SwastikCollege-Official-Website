@@ -63,8 +63,10 @@ export default function BlogSection() {
                 {article.imageUrl && (
                   <div className="h-48 overflow-hidden">
                     <img
-                      src={resolveImageUrl(article.imageUrl)}
+                      src={resolveImageUrl(article.imageUrl, { width: 800 })}
                       alt={article.title}
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
                   </div>

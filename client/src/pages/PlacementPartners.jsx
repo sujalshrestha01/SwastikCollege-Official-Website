@@ -37,8 +37,10 @@ export default function PlacementPartners() {
     const card = (
       <div className="w-40 sm:w-44 h-24 sm:h-28 bg-white/90 hover:bg-white dark:bg-white/95 dark:hover:bg-white border border-slate-200/80 dark:border-navy-700/80 rounded-2xl p-4 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex items-center justify-center">
         <img
-          src={resolveImageUrl(partner.logoUrl)}
+          src={resolveImageUrl(partner.logoUrl, { width: 320 })}
           alt={partner.name}
+          loading="lazy"
+          decoding="async"
           className="max-h-12 sm:max-h-16 max-w-full w-auto object-contain block mx-auto shrink-0"
         />
       </div>

@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { getGalleryEvents, resolveImageUrl } from "../api/client";
-import SectionKites from "./SectionKites";
+import { SectionKites } from "./LazyKites";
 
 function thumbFor(event) {
   if (event.thumbnailUrl) return event.thumbnailUrl;
@@ -28,8 +28,10 @@ function Tile({ event, className }) {
       className={`group relative block min-h-[220px] overflow-hidden rounded-2xl ${className}`}
     >
       <img
-        src={resolveImageUrl(thumbFor(event))}
+        src={resolveImageUrl(thumbFor(event), { width: 1200 })}
         alt={event.title}
+        loading="lazy"
+        decoding="async"
         className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
       />
 
