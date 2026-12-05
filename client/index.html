@@ -7,6 +7,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#1E3A8A" />
 
+    <!-- Apply light/dark before the page draws, so a reload doesn't flash the
+         wrong theme. Same rules as src/context/ThemeContext.jsx: the visitor's
+         saved choice, otherwise dark from 6 PM to 6 AM. -->
+    <script>
+      (function () {
+        var theme;
+        try { theme = localStorage.getItem("theme"); } catch (e) {}
+        if (theme !== "dark" && theme !== "light") {
+          var h = new Date().getHours();
+          theme = h >= 6 && h < 18 ? "light" : "dark";
+        }
+        if (theme === "dark") document.documentElement.classList.add("dark");
+      })();
+    </script>
+
     <!-- Primary SEO tags. These are the defaults shown to search engines and
          to social crawlers that don't execute JavaScript (Facebook, LinkedIn,
          WhatsApp, etc). Individual routes override title/description/canonical
