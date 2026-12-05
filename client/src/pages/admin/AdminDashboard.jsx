@@ -17,6 +17,7 @@ import {
   getGalleryEvents,
 } from "../../api/client";
 import { Card } from "../../components/admin/Ui";
+import SiteMap from "../../components/admin/SiteMap";
 
 const cards = [
   {
@@ -96,9 +97,9 @@ export default function AdminDashboard() {
       <div>
         <h1 className="font-display text-2xl text-navy-800">Welcome back</h1>
         <p className="text-sm text-navy-500 mt-1">
-          Manage every part of the college website from here — courses,
-          subjects, notices, faculty, events, gallery, site settings and
-          incoming inquiries.
+          Not sure where to change something? Use the Website map below, or
+          press <kbd className="rounded border border-navy-200 bg-white px-1 text-xs">Ctrl K</kbd>{" "}
+          to search.
         </p>
       </div>
 
@@ -124,22 +125,7 @@ export default function AdminDashboard() {
         ))}
       </div>
 
-      <Card title="Quick tips">
-        <ul className="text-sm text-navy-600 space-y-1.5 list-disc pl-4">
-          <li>
-            Use <strong>Site Settings</strong> to update the Facebook link,
-            phone, address, homepage hero text and stats.
-          </li>
-          <li>
-            Use <strong>Courses & Subjects</strong> to add/remove programs and
-            edit each semester's subjects — including for BSc. CSIT.
-          </li>
-          <li>
-            New contact-form submissions appear under <strong>Inquiries</strong>
-            .
-          </li>
-        </ul>
-      </Card>
+      <SiteMap />
     </div>
   );
 }

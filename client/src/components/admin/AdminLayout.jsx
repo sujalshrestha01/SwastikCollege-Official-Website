@@ -43,6 +43,7 @@ import {
 import { playAlertBeep } from "../../utils/beep";
 import { getAdminSocket } from "../../api/chatSocket";
 
+import AdminSearch from "./AdminSearch";
 // Grouped, collapsible sidebar navigation — mirrors how most professional
 // admin panels (Shopify, WordPress, etc.) organize a growing list of screens
 // into logical categories instead of one long flat list.
@@ -546,6 +547,9 @@ export default function AdminLayout() {
             <p className="text-sm font-semibold text-navy-800 truncate">
               {admin?.name} · {admin?.role}
             </p>
+          </div>
+          <div className="flex flex-1 justify-center sm:justify-end lg:justify-center">
+            {!isQaaVerifier && <AdminSearch />}
           </div>
           <LiveChatStatusControls hidden={isQaaVerifier} />
         </header>

@@ -1,8 +1,9 @@
 // Small shared UI primitives for the admin panel — kept in one file to stay lightweight.
-export function Card({ title, description, action, children, className = "" }) {
+export function Card({ id, title, description, action, children, className = "" }) {
   return (
     <div
-      className={`bg-white rounded-2xl border border-navy-100 shadow-sm ${className}`}
+      id={id}
+      className={`bg-white rounded-2xl border border-navy-100 shadow-sm transition-shadow ${id ? "scroll-mt-40" : ""} ${className}`}
     >
       {(title || description || action) && (
         <div className="px-5 py-4 border-b border-navy-100 flex items-center justify-between gap-4">
