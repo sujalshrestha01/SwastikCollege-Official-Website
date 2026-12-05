@@ -57,6 +57,15 @@ const defaultSettings = {
     },
   ],
 
+  campusVideo: {
+    heading: "Where Ideas Meet Industry",
+    text: "Hackathons, tech clubs, industry talks and hands-on projects. Life at Swastik turns curious students into confident, job-ready professionals.",
+    videoUrl: "",
+    posterUrl: "",
+    ctaText: "See Life at Swastik",
+    ctaLink: "/gallery",
+  },
+
   aboutSummary: "",
   missionStatement: "",
   visionStatement: "",

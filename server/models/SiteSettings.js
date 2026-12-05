@@ -42,6 +42,25 @@ const siteSettingsSchema = new mongoose.Schema(
       },
     ],
 
+    // Homepage "campus culture" band: a silent looping video with text over it.
+    // videoUrl is usually a file shipped with the website (e.g.
+    // /videos/campus.mp4) so it doesn't use Cloudinary bandwidth.
+    campusVideo: {
+      heading: {
+        type: String,
+        default: "Where Ideas Meet Industry",
+      },
+      text: {
+        type: String,
+        default:
+          "Hackathons, tech clubs, industry talks and hands-on projects. Life at Swastik turns curious students into confident, job-ready professionals.",
+      },
+      videoUrl: { type: String, default: "" },
+      posterUrl: { type: String, default: "" },
+      ctaText: { type: String, default: "See Life at Swastik" },
+      ctaLink: { type: String, default: "/gallery" },
+    },
+
     aboutSummary: { type: String, default: "" },
     missionStatement: { type: String, default: "" },
     visionStatement: { type: String, default: "" },

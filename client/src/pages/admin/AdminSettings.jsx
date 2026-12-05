@@ -116,6 +116,7 @@ const TABS = [
       "heroImages",
       "heroStatusLog",
       "whyChooseUs",
+      "campusVideo",
     ],
   },
   {
@@ -565,7 +566,14 @@ function GeneralTab({ settings, set }) {
 /* Homepage                                                            */
 /* ------------------------------------------------------------------ */
 
-function HomepageTab({ settings, set, setListItem, addListItem, removeListItem }) {
+function HomepageTab({
+  settings,
+  set,
+  setNested,
+  setListItem,
+  addListItem,
+  removeListItem,
+}) {
   return (
     <>
       <Card id="hero"
@@ -726,6 +734,66 @@ function HomepageTab({ settings, set, setListItem, addListItem, removeListItem }
               </IconButton>
             </div>
           ))}
+        </div>
+      </Card>
+
+      <Card
+        id="campus-video"
+        title="4. Campus culture video"
+        description="Full-width band after Academic Programs: a silent, looping video with this text over it. Phones show the still image instead of the video."
+      >
+        <div className="space-y-4">
+          <Field label="Heading">
+            <Input
+              value={settings.campusVideo?.heading || ""}
+              onChange={(e) => setNested("campusVideo", "heading", e.target.value)}
+            />
+          </Field>
+
+          <Field label="Text">
+            <Textarea
+              rows={2}
+              value={settings.campusVideo?.text || ""}
+              onChange={(e) => setNested("campusVideo", "text", e.target.value)}
+            />
+          </Field>
+
+          <div className="grid md:grid-cols-2 gap-4">
+            <Field label="Button text" hint="Leave blank to hide the button">
+              <Input
+                value={settings.campusVideo?.ctaText || ""}
+                onChange={(e) => setNested("campusVideo", "ctaText", e.target.value)}
+              />
+            </Field>
+
+            <Field label="Button link">
+              <Input
+                value={settings.campusVideo?.ctaLink || ""}
+                onChange={(e) => setNested("campusVideo", "ctaLink", e.target.value)}
+              />
+            </Field>
+          </div>
+
+          <Field
+            label="Video link"
+            hint="Usually /videos/campus.mp4 (a file added to the website by a developer). Keep the video short and under about 8 MB. Leave blank to show only the still image."
+          >
+            <Input
+              placeholder="/videos/campus.mp4"
+              value={settings.campusVideo?.videoUrl || ""}
+              onChange={(e) => setNested("campusVideo", "videoUrl", e.target.value)}
+            />
+          </Field>
+
+          <Field
+            label="Still image"
+            hint="Shown before the video starts and on phones. If empty, a default campus photo is used."
+          >
+            <ImageUpload
+              value={settings.campusVideo?.posterUrl || ""}
+              onChange={(url) => setNested("campusVideo", "posterUrl", url)}
+            />
+          </Field>
         </div>
       </Card>
 

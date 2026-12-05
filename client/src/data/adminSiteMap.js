@@ -100,6 +100,12 @@ export const SITE_MAP = [
         keywords: ["programs", "courses", "csit", "bca", "degree"],
       },
       {
+        label: "Campus culture video",
+        to: "/admin/settings?tab=homepage#campus-video",
+        hint: "Silent looping video with a heading over it",
+        keywords: ["video", "campus culture", "innovation", "background video"],
+      },
+      {
         label: "The Swastik Experience",
         to: "/admin/gallery",
         hint: "Photos come from Gallery events",
