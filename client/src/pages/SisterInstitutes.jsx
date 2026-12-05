@@ -28,6 +28,8 @@ export default function SisterInstitutes() {
             <img
               src={megaCollegeLogo}
               alt="Nepal Mega College Logo"
+              loading="lazy"
+              decoding="async"
               className="w-full max-w-sm sm:max-w-md h-auto object-contain"
             />
           </div>
@@ -109,6 +111,8 @@ export default function SisterInstitutes() {
             <img
               src={megaSchoolLogo}
               alt="Nepal Mega School Logo"
+              loading="lazy"
+              decoding="async"
               className="w-full max-w-sm sm:max-w-md h-auto object-contain"
             />
           </div>

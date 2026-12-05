@@ -4,9 +4,8 @@ import { ArrowUpRight } from "lucide-react";
 import { useSettings } from "../context/SettingsContext";
 import { resolveImageUrl } from "../api/client";
 import { Section } from "./Visibility";
-import img1 from "../../assets/img1.jpg";
-import FlyingKites from "./FlyingKites";
-import DriftingKite from "./DriftingKite";
+import img1 from "../../assets/img1.webp";
+import { FlyingKites, DriftingKite } from "./LazyKites";
 
 function isDashainActive(theme) {
   if (!theme?.enabled) return false;
@@ -32,8 +31,15 @@ function isDashainActive(theme) {
   return now >= start && now <= end;
 }
 
+// Hero photos fill the screen width; 1920px is sharp on large monitors.
+const HERO_WIDTH = 1920;
+
 function HeroBackground({ images }) {
   const [index, setIndex] = useState(0);
+  // Slides whose image may download. Starts with the first slide only; the
+  // next slide is fetched shortly before it fades in, so visitors don't
+  // download every slide up front.
+  const [loaded, setLoaded] = useState(() => new Set([0]));
 
   useEffect(() => {
     if (images.length <= 1) return;
@@ -45,6 +51,16 @@ function HeroBackground({ images }) {
     return () => clearInterval(timer);
   }, [images.length]);
 
+  useEffect(() => {
+    const next = (index + 1) % images.length;
+    setLoaded((prev) => (prev.has(index) ? prev : new Set(prev).add(index)));
+    if (images.length <= 1) return;
+    const t = setTimeout(() => {
+      setLoaded((prev) => (prev.has(next) ? prev : new Set(prev).add(next)));
+    }, 2000);
+    return () => clearTimeout(t);
+  }, [index, images.length]);
+
   return (
     <>
       {images.map((src, i) => (
@@ -52,7 +68,7 @@ function HeroBackground({ images }) {
           key={src + i}
           className="absolute inset-0 opacity-[0.4] transition-opacity duration-1000 ease-in-out"
           style={{
-            backgroundImage: `url(${src})`,
+            backgroundImage: loaded.has(i) ? `url(${src})` : undefined,
             backgroundPosition: "center center",
             backgroundSize: "cover",
             opacity: i === index ? 0.6 : 0,
@@ -84,10 +100,12 @@ function HeroBackground({ images }) {
 export default function Hero() {
   const { settings } = useSettings();
 
-  const carouselImages = (settings.heroImages || []).map(resolveImageUrl);
+  const carouselImages = (settings.heroImages || []).map((p) =>
+    resolveImageUrl(p, { width: HERO_WIDTH }),
+  );
 
   const fallbackImage = settings.heroImageUrl
-    ? resolveImageUrl(settings.heroImageUrl)
+    ? resolveImageUrl(settings.heroImageUrl, { width: HERO_WIDTH })
     : img1;
 
   const images = carouselImages.length > 0 ? carouselImages : [fallbackImage];

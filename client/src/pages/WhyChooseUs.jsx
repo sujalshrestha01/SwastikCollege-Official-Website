@@ -11,7 +11,7 @@ import {
   BookOpenCheck,
 } from "lucide-react";
 import { useSettings } from "../context/SettingsContext";
-import SectionKites from "../components/SectionKites";
+import { SectionKites } from "../components/LazyKites";
 
 const ICON_MAP = {
   GraduationCap,

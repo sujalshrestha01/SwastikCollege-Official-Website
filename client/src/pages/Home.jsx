@@ -1,6 +1,6 @@
 
 import Hero from "../components/Hero";
-import HomepageKites from "../components/HomepageKites";
+import { HomepageKites } from "../components/LazyKites";
 import QuickAccessCards from "../components/QuickAccessCards";
 import ProgramsOverview from "../components/ProgramsOverview";
 import SwastikExperience from "../components/SwastikExperience";

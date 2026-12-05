@@ -1,5 +1,6 @@
 import { Routes, Route, useLocation, Navigate } from "react-router";
-import { useEffect } from "react";
+import { Suspense, useEffect } from "react";
+import lazyPage from "./utils/lazyPage";
 import { ThemeProvider } from "./context/ThemeContext";
 import { SettingsProvider, useSettings } from "./context/SettingsContext";
 import { AuthProvider } from "./context/AuthContext";
@@ -8,57 +9,59 @@ import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import FloatingQuickAction from "./components/FloatingQuickAction";
 import Home from "./pages/Home";
-import Programs from "./pages/Programs";
-import CourseDetail from "./pages/CourseDetail";
-import SemesterSyllabus from "./pages/SemesterSyllabus";
-import NoticeBoard from "./pages/NoticeBoard";
-import Downloads from "./pages/Downloads";
-import Contact from "./pages/Contact";
-import Gallery from "./pages/Gallery";
-import About from "./pages/About";
-import Faculty from "./pages/Faculty";
-import Blog from "./pages/Blog"; // Public Blog Page
-import AuthorGuidelines from "./pages/AuthorGuidelines";
-import CallForPaper from "./pages/CallForPaper";
-import Journals from "./pages/Journals";
-import Publications from "./pages/Publications";
-import Scholarships from "./pages/Scholarships";
-import Qaa from "./pages/Qaa";
 import NotFound from "./pages/NotFound";
-import FlyingKites from "./components/FlyingKites";
-
-import AdminLogin from "./pages/admin/AdminLogin";
-import AcceptInvite from "./pages/admin/AcceptInvite";
-import ForgotPassword from "./pages/admin/ForgotPassword";
-import ResetPassword from "./pages/admin/ResetPassword";
-import AdminLayout from "./components/admin/AdminLayout";
+import { FlyingKites } from "./components/LazyKites";
 import ProtectedRoute from "./components/admin/ProtectedRoute";
-import AdminBlog from "./pages/admin/AdminBlog";
-import AdminDashboard from "./pages/admin/AdminDashboard";
-import AdminCourses from "./pages/admin/AdminCourses";
-import AdminNotices from "./pages/admin/AdminNotices";
-import AdminDownloads from "./pages/admin/AdminDownloads";
-import AdminFaculty from "./pages/admin/AdminFaculty";
-import AdminEvents from "./pages/admin/AdminEvents";
-import AdminTestimonials from "./pages/admin/AdminTestimonials";
-import AdminPlacementPartners from "./pages/admin/AdminPlacementPartners";
-import AdminGallery from "./pages/admin/AdminGallery";
-import AdminMessages from "./pages/admin/AdminMessages";
-import AdminSettings from "./pages/admin/AdminSettings";
-import AdminUsers from "./pages/admin/AdminUsers";
-import AdminVisibility from "./pages/admin/AdminVisibility";
-import AdminAcademics from "./pages/admin/AdminAcademics";
-import AdminFAQ from "./pages/admin/AdminFAQ";
-import AdminLiveChat from "./pages/admin/AdminLiveChat";
-import AdminKnowledgeBase from "./pages/admin/AdminKnowledgeBase";
-import AdminAuthorGuidelines from "./pages/admin/AdminAuthorGuidelines";
-import AdminCallForPapers from "./pages/admin/AdminCallForPapers";
-import AdminJournals from "./pages/admin/AdminJournals";
-import AdminPublications from "./pages/admin/AdminPublications";
-import AdminScholarships from "./pages/admin/AdminScholarships";
-import AdminQaa from "./pages/admin/AdminQaa";
-import NonCreditCourses from "./pages/NonCreditCourses";
 import { PageGate } from "./components/Visibility";
+
+// Every page except the homepage downloads only when it's opened, so the
+// homepage stays light. Admin pages never load for ordinary visitors.
+const Programs = lazyPage(() => import("./pages/Programs"));
+const CourseDetail = lazyPage(() => import("./pages/CourseDetail"));
+const SemesterSyllabus = lazyPage(() => import("./pages/SemesterSyllabus"));
+const NoticeBoard = lazyPage(() => import("./pages/NoticeBoard"));
+const Downloads = lazyPage(() => import("./pages/Downloads"));
+const Contact = lazyPage(() => import("./pages/Contact"));
+const Gallery = lazyPage(() => import("./pages/Gallery"));
+const About = lazyPage(() => import("./pages/About"));
+const Faculty = lazyPage(() => import("./pages/Faculty"));
+const Blog = lazyPage(() => import("./pages/Blog"));
+const AuthorGuidelines = lazyPage(() => import("./pages/AuthorGuidelines"));
+const CallForPaper = lazyPage(() => import("./pages/CallForPaper"));
+const Journals = lazyPage(() => import("./pages/Journals"));
+const Publications = lazyPage(() => import("./pages/Publications"));
+const Scholarships = lazyPage(() => import("./pages/Scholarships"));
+const Qaa = lazyPage(() => import("./pages/Qaa"));
+const AdminLogin = lazyPage(() => import("./pages/admin/AdminLogin"));
+const AcceptInvite = lazyPage(() => import("./pages/admin/AcceptInvite"));
+const ForgotPassword = lazyPage(() => import("./pages/admin/ForgotPassword"));
+const ResetPassword = lazyPage(() => import("./pages/admin/ResetPassword"));
+const AdminLayout = lazyPage(() => import("./components/admin/AdminLayout"));
+const AdminBlog = lazyPage(() => import("./pages/admin/AdminBlog"));
+const AdminDashboard = lazyPage(() => import("./pages/admin/AdminDashboard"));
+const AdminCourses = lazyPage(() => import("./pages/admin/AdminCourses"));
+const AdminNotices = lazyPage(() => import("./pages/admin/AdminNotices"));
+const AdminDownloads = lazyPage(() => import("./pages/admin/AdminDownloads"));
+const AdminFaculty = lazyPage(() => import("./pages/admin/AdminFaculty"));
+const AdminEvents = lazyPage(() => import("./pages/admin/AdminEvents"));
+const AdminTestimonials = lazyPage(() => import("./pages/admin/AdminTestimonials"));
+const AdminPlacementPartners = lazyPage(() => import("./pages/admin/AdminPlacementPartners"));
+const AdminGallery = lazyPage(() => import("./pages/admin/AdminGallery"));
+const AdminMessages = lazyPage(() => import("./pages/admin/AdminMessages"));
+const AdminSettings = lazyPage(() => import("./pages/admin/AdminSettings"));
+const AdminUsers = lazyPage(() => import("./pages/admin/AdminUsers"));
+const AdminVisibility = lazyPage(() => import("./pages/admin/AdminVisibility"));
+const AdminAcademics = lazyPage(() => import("./pages/admin/AdminAcademics"));
+const AdminFAQ = lazyPage(() => import("./pages/admin/AdminFAQ"));
+const AdminLiveChat = lazyPage(() => import("./pages/admin/AdminLiveChat"));
+const AdminKnowledgeBase = lazyPage(() => import("./pages/admin/AdminKnowledgeBase"));
+const AdminAuthorGuidelines = lazyPage(() => import("./pages/admin/AdminAuthorGuidelines"));
+const AdminCallForPapers = lazyPage(() => import("./pages/admin/AdminCallForPapers"));
+const AdminJournals = lazyPage(() => import("./pages/admin/AdminJournals"));
+const AdminPublications = lazyPage(() => import("./pages/admin/AdminPublications"));
+const AdminScholarships = lazyPage(() => import("./pages/admin/AdminScholarships"));
+const AdminQaa = lazyPage(() => import("./pages/admin/AdminQaa"));
+const NonCreditCourses = lazyPage(() => import("./pages/NonCreditCourses"));
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -66,6 +69,19 @@ function ScrollToTop() {
     window.scrollTo(0, 0);
   }, [pathname]);
   return null;
+}
+
+// Shown for a moment while a page's code downloads.
+function PageLoading({ fullScreen = false }) {
+  return (
+    <div
+      className={`flex items-center justify-center ${fullScreen ? "min-h-screen" : "min-h-[60vh]"}`}
+      role="status"
+      aria-label="Loading"
+    >
+      <span className="h-8 w-8 animate-spin rounded-full border-2 border-navy-200 border-t-marigold-500" />
+    </div>
+  );
 }
 
 function PublicSite() {
@@ -81,6 +97,7 @@ function PublicSite() {
       )}
       {isSectionVisible("global", "navbar") && <Navbar />}
       <main className="flex-1">
+        <Suspense fallback={<PageLoading />}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route
@@ -225,6 +242,7 @@ function PublicSite() {
 
           <Route path="*" element={<NotFound />} />
         </Routes>
+        </Suspense>
       </main>
       {isSectionVisible("global", "footer") && <Footer />}
       {isSectionVisible("global", "floatingQuickAction") && (
@@ -240,6 +258,7 @@ export default function App() {
       <SettingsProvider>
         <AuthProvider>
           <ScrollToTop />
+          <Suspense fallback={<PageLoading fullScreen />}>
           <Routes>
             <Route path="/admin/login" element={<AdminLogin />} />
             <Route path="/admin/accept-invite" element={<AcceptInvite />} />
@@ -286,6 +305,7 @@ export default function App() {
             </Route>
             <Route path="/*" element={<PublicSite />} />
           </Routes>
+          </Suspense>
         </AuthProvider>
       </SettingsProvider>
     </ThemeProvider>

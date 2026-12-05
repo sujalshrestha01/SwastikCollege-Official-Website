@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Link } from "react-router";
 import { X, MessageCircle, ClipboardEdit, MessageSquareText } from "lucide-react";
-import ChatWithAdmissions from "./ChatWithAdmissions";
+// Chat (and its live-connection library) downloads only when opened.
+const ChatWithAdmissions = lazy(() => import("./ChatWithAdmissions"));
 import { useSettings } from "../context/SettingsContext";
 import { useLockBodyScroll } from "../hooks/useLockBodyScroll";
 
@@ -16,7 +17,11 @@ export default function FloatingQuickAction() {
 
   return (
     <div className="fixed bottom-5 right-5 z-50 flex flex-col items-end gap-3">
-      {chatOpen && <ChatWithAdmissions onClose={() => setChatOpen(false)} />}
+      {chatOpen && (
+        <Suspense fallback={null}>
+          <ChatWithAdmissions onClose={() => setChatOpen(false)} />
+        </Suspense>
+      )}
 
       {open && !chatOpen && (
         <div className="flex flex-col gap-2 items-end animate-[fadeIn_0.15s_ease-out]">

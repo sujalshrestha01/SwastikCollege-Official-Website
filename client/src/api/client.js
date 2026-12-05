@@ -35,21 +35,27 @@ const CSRF_HEADERS = { "X-Requested-With": "XMLHttpRequest" };
 // with no visible difference — worth doing everywhere images are shown,
 // since Cloudinary's free tier bills storage AND delivery bandwidth
 // against the same shared credit pool.
-function withAutoOptimization(url) {
+function withAutoOptimization(url, width) {
   if (!/res\.cloudinary\.com/i.test(url)) return url; // not a Cloudinary URL
   if (!/\/image\/upload\//i.test(url)) return url; // only Cloudinary's image-delivery type
   if (/\.pdf($|\?)/i.test(url)) return url; // leave PDFs untouched — original format matters for documents/downloads
   if (/\/upload\/[^/]*f_auto/i.test(url)) return url; // already has a transformation (e.g. PDF thumbnail path)
-  return url.replace(/\/upload\//, "/upload/f_auto,q_auto/");
+  // Optional width: ask Cloudinary for a smaller copy (never upscaled), so a
+  // thumbnail doesn't download the full-size original.
+  const size = width ? `,w_${Math.round(width)},c_limit` : "";
+  return url.replace(/\/upload\//, `/upload/f_auto,q_auto${size}/`);
 }
 
 // Resolves a stored image path (e.g. "/uploads/abc.jpg") into a full URL the
 // browser can load. Absolute URLs (http://, https://) pass through unchanged
 // (aside from the Cloudinary optimization above).
-export function resolveImageUrl(path) {
+//
+// Pass { width } (in CSS pixels × 2 for sharp phone/retina screens) to get a
+// resized copy of Cloudinary images. Other images are returned unchanged.
+export function resolveImageUrl(path, { width } = {}) {
   if (!path) return "";
   if (/^https?:\/\//i.test(path) || path.startsWith("data:")) {
-    return withAutoOptimization(path);
+    return withAutoOptimization(path, width);
   }
   return `${SERVER_ORIGIN}${path.startsWith("/") ? "" : "/"}${path}`;
 }

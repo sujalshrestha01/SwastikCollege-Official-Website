@@ -5,7 +5,7 @@ import { ArrowUpRight, Clock, Users, Award } from "lucide-react";
 import { getCourses } from "../api/client";
 import { useSettings } from "../context/SettingsContext";
 import Reveal from "./Reveal";
-import SectionKites from "./SectionKites";
+import { SectionKites } from "./LazyKites";
 
 export default function ProgramsOverview() {
   const [programs, setPrograms] = useState([]);
