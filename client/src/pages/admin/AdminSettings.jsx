@@ -1,24 +1,23 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import {
   Save,
   Plus,
   Trash2,
   Link as LinkIcon,
-  ToggleLeft,
   Eye,
-  GraduationCap,
-  Users,
-  Lightbulb,
-  HeartHandshake,
-  Trophy,
-  Target,
-  Compass,
-  BookOpenCheck,
   FileDown,
+  Users as UsersIcon,
+  Building2,
+  Home,
+  Info,
+  Phone,
+  Sparkles,
+  SlidersHorizontal,
+  ExternalLink,
 } from "lucide-react";
 
-import { Link as RouterLink } from "react-router";
+import { Link as RouterLink, useSearchParams } from "react-router";
 
 import { getSettings, updateSettings } from "../../api/client";
 
@@ -31,6 +30,7 @@ import {
   IconButton,
   Banner,
   Textarea,
+  Switch,
 } from "../../components/admin/Ui";
 
 import ImageUpload from "../../components/admin/ImageUpload";
@@ -50,164 +50,169 @@ const ICON_OPTIONS = [
 
 const COLOR_OPTIONS = ["blue", "emerald", "amber", "rose"];
 
+// Each tab lists the settings keys it edits, so we can show which tabs have
+// unsaved changes. Within a tab, cards follow the order they appear on the site.
+const TABS = [
+  {
+    id: "general",
+    label: "General",
+    icon: Building2,
+    description: "Shown on every page: college identity, top announcement bar, footer.",
+    keys: [
+      "collegeName",
+      "collegeShortName",
+      "establishedYear",
+      "affiliation",
+      "logoUrl",
+      "announcementBarEnabled",
+      "announcementBarText",
+      "footerNote",
+    ],
+  },
+  {
+    id: "homepage",
+    label: "Homepage",
+    icon: Home,
+    description: "Homepage content, top to bottom.",
+    keys: [
+      "heroHeadline",
+      "heroSubheadline",
+      "heroCtaText",
+      "heroCtaLink",
+      "heroImageUrl",
+      "heroImages",
+      "heroStatusLog",
+      "whyChooseUs",
+    ],
+  },
+  {
+    id: "about",
+    label: "About",
+    icon: Info,
+    description: "About page content, top to bottom.",
+    keys: ["aboutSummary", "missionStatement", "visionStatement", "about"],
+  },
+  {
+    id: "contact",
+    label: "Contact & Social",
+    icon: Phone,
+    description: "Used on the Contact page, footer and homepage status card.",
+    keys: [
+      "address",
+      "phone",
+      "email",
+      "officeHours",
+      "mapEmbedUrl",
+      "socialLinks",
+    ],
+  },
+  {
+    id: "seasonal",
+    label: "Seasonal",
+    icon: Sparkles,
+    description: "Festival themes and decorations.",
+    keys: ["dashainTheme"],
+  },
+  {
+    id: "advanced",
+    label: "Advanced",
+    icon: SlidersHorizontal,
+    description: "Module switches and links to related admin pages.",
+    keys: ["features", "stats"],
+  },
+];
+
+const TAB_IDS = TABS.map((t) => t.id);
+
+function pick(obj, keys) {
+  return JSON.stringify(keys.map((k) => obj?.[k] ?? null));
+}
+
 export default function AdminSettings() {
   const { refresh } = useSettings();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [settings, setSettings] = useState(null);
+  const [saved, setSaved] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState(null);
 
+  const activeTab = TAB_IDS.includes(searchParams.get("tab"))
+    ? searchParams.get("tab")
+    : "general";
+
+  function selectTab(id) {
+    setSearchParams({ tab: id }, { replace: true });
+  }
+
   useEffect(() => {
     getSettings().then((s) => {
       setSettings(s);
+      setSaved(s);
       setLoading(false);
     });
   }, []);
+
+  const dirtyTabs = useMemo(() => {
+    if (!settings || !saved) return new Set();
+    return new Set(
+      TABS.filter((t) => pick(settings, t.keys) !== pick(saved, t.keys)).map(
+        (t) => t.id,
+      ),
+    );
+  }, [settings, saved]);
+
+  const hasUnsaved = dirtyTabs.size > 0;
+
+  // Warn before closing or reloading the browser tab with unsaved edits.
+  useEffect(() => {
+    if (!hasUnsaved) return;
+    const handler = (e) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [hasUnsaved]);
 
   function set(key, value) {
     setSettings((prev) => ({ ...prev, [key]: value }));
   }
 
-  function setFeature(key, value) {
+  function setNested(key, field, value) {
     setSettings((prev) => ({
       ...prev,
-      features: {
-        ...(prev.features || {}),
-        [key]: value,
-      },
-    }));
-  }
-  function setDashainTheme(key, value) {
-    setSettings((prev) => ({
-      ...prev,
-      dashainTheme: {
-        enabled: false,
-        autoSchedule: true,
-        startDate: "",
-        endDate: "",
-        showFlyingKites: true,
-        ...(prev.dashainTheme || {}),
-        [key]: value,
-      },
+      [key]: { ...(prev[key] || {}), [field]: value },
     }));
   }
 
-  function setSocial(key, value) {
-    setSettings((prev) => ({
-      ...prev,
-      socialLinks: { ...prev.socialLinks, [key]: value },
-    }));
-  }
-
-  function setStat(idx, key, value) {
+  // Generic helpers for top-level arrays (stats, heroStatusLog, whyChooseUs).
+  function setListItem(key, idx, field, value) {
     setSettings((prev) => {
-      const stats = [...prev.stats];
-      stats[idx] = { ...stats[idx], [key]: value };
-
-      return { ...prev, stats };
+      const list = [...(prev[key] || [])];
+      list[idx] = { ...list[idx], [field]: value };
+      return { ...prev, [key]: list };
     });
   }
 
-  function addStat() {
+  function addListItem(key, empty) {
+    setSettings((prev) => ({ ...prev, [key]: [...(prev[key] || []), empty] }));
+  }
+
+  function removeListItem(key, idx) {
     setSettings((prev) => ({
       ...prev,
-      stats: [...(prev.stats || []), { label: "", value: 0, suffix: "" }],
+      [key]: (prev[key] || []).filter((_, i) => i !== idx),
     }));
   }
 
-  function removeStat(idx) {
-    setSettings((prev) => ({
-      ...prev,
-      stats: prev.stats.filter((_, i) => i !== idx),
-    }));
-  }
-
-  function setHeroStatusRow(idx, key, value) {
-    setSettings((prev) => {
-      const rows = [...(prev.heroStatusLog || [])];
-
-      rows[idx] = {
-        ...rows[idx],
-        [key]: value,
-      };
-
-      return {
-        ...prev,
-        heroStatusLog: rows,
-      };
-    });
-  }
-
-  function addHeroStatusRow() {
-    setSettings((prev) => ({
-      ...prev,
-      heroStatusLog: [...(prev.heroStatusLog || []), { label: "", value: "" }],
-    }));
-  }
-
-  function removeHeroStatusRow(idx) {
-    setSettings((prev) => ({
-      ...prev,
-      heroStatusLog: prev.heroStatusLog.filter((_, i) => i !== idx),
-    }));
-  }
-
-  function setWhyChooseUsItem(idx, key, value) {
-    setSettings((prev) => {
-      const items = [...(prev.whyChooseUs || [])];
-
-      items[idx] = {
-        ...items[idx],
-        [key]: value,
-      };
-
-      return {
-        ...prev,
-        whyChooseUs: items,
-      };
-    });
-  }
-
-  function addWhyChooseUsItem() {
-    setSettings((prev) => ({
-      ...prev,
-      whyChooseUs: [
-        ...(prev.whyChooseUs || []),
-        {
-          icon: "GraduationCap",
-          title: "",
-          description: "",
-        },
-      ],
-    }));
-  }
-
-  function removeWhyChooseUsItem(idx) {
-    setSettings((prev) => ({
-      ...prev,
-      whyChooseUs: prev.whyChooseUs.filter((_, i) => i !== idx),
-    }));
-  }
-
-  // ---- About page content (timeline / values / leadership quote) ----
-
-  function setAboutField(section, idx, key, value) {
+  // Helpers for arrays inside settings.about (timeline, values, boardOfDirectors).
+  function setAboutField(section, idx, field, value) {
     setSettings((prev) => {
       const list = [...(prev.about?.[section] || [])];
-
-      list[idx] = {
-        ...list[idx],
-        [key]: value,
-      };
-
-      return {
-        ...prev,
-        about: {
-          ...prev.about,
-          [section]: list,
-        },
-      };
+      list[idx] = { ...list[idx], [field]: value };
+      return { ...prev, about: { ...prev.about, [section]: list } };
     });
   }
 
@@ -231,68 +236,12 @@ export default function AdminSettings() {
     }));
   }
 
-  function setLeadership(key, value) {
+  function setLeadership(field, value) {
     setSettings((prev) => ({
       ...prev,
       about: {
         ...prev.about,
-        leadership: {
-          ...prev.about?.leadership,
-          [key]: value,
-        },
-      },
-    }));
-  }
-
-  // ---- Board of Directors ----
-
-  function setBoardMember(idx, key, value) {
-    setSettings((prev) => {
-      const boardOfDirectors = [...(prev.about?.boardOfDirectors || [])];
-
-      boardOfDirectors[idx] = {
-        ...boardOfDirectors[idx],
-        [key]: value,
-      };
-
-      return {
-        ...prev,
-        about: {
-          ...prev.about,
-          boardOfDirectors,
-        },
-      };
-    });
-  }
-
-  function addBoardMember() {
-    setSettings((prev) => ({
-      ...prev,
-      about: {
-        ...prev.about,
-        boardOfDirectors: [
-          ...(prev.about?.boardOfDirectors || []),
-          {
-            name: "",
-            position: "",
-            photoUrl: "",
-            description: "",
-            order: (prev.about?.boardOfDirectors?.length || 0) + 1,
-            isActive: true,
-          },
-        ],
-      },
-    }));
-  }
-
-  function removeBoardMember(idx) {
-    setSettings((prev) => ({
-      ...prev,
-      about: {
-        ...prev.about,
-        boardOfDirectors: (prev.about?.boardOfDirectors || []).filter(
-          (_, i) => i !== idx,
-        ),
+        leadership: { ...prev.about?.leadership, [field]: value },
       },
     }));
   }
@@ -303,49 +252,170 @@ export default function AdminSettings() {
 
     try {
       const updated = await updateSettings(settings);
-
       setSettings(updated);
-
+      setSaved(updated);
       await refresh();
-
-      setMessage({
-        type: "success",
-        text: "Settings saved and live on the site.",
-      });
+      setMessage({ type: "success", text: "Settings saved and live on the site." });
     } catch (err) {
-      setMessage({
-        type: "error",
-        text: err.message,
-      });
+      setMessage({ type: "error", text: err.message });
     } finally {
       setSaving(false);
     }
+  }
+
+  function handleDiscard() {
+    setSettings(saved);
+    setMessage(null);
   }
 
   if (loading || !settings) {
     return <p className="text-sm text-navy-400">Loading…</p>;
   }
 
-  return (
-    <div className="space-y-6 max-w-3xl">
-      <div className="flex items-center justify-between sticky -top-10 bg-paper z-10 py-2">
-        <div>
-          <h1 className="font-display text-2xl text-navy-800">Site Settings</h1>
+  const tab = TABS.find((t) => t.id === activeTab);
 
-          <p className="text-sm text-navy-500 mt-1">
-            Every small detail — social links, contact info, homepage content,
-            footer.
-          </p>
+  const helpers = {
+    settings,
+    set,
+    setNested,
+    setListItem,
+    addListItem,
+    removeListItem,
+    setAboutField,
+    addAboutItem,
+    removeAboutItem,
+    setLeadership,
+  };
+
+  return (
+    <div className="max-w-4xl">
+      {/* Sticky header: title, save bar and tabs */}
+      <div className="sticky -top-4 sm:-top-6 lg:-top-8 z-10 bg-paper pt-2 pb-3 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="font-display text-2xl text-navy-800">Site Settings</h1>
+            <p className="text-sm text-navy-500 mt-1">
+              Content and details used across the public website.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {hasUnsaved && (
+              <>
+                <span className="flex items-center gap-1.5 text-xs font-medium text-amber-700">
+                  <span className="h-2 w-2 rounded-full bg-amber-500" />
+                  Unsaved changes
+                </span>
+                <Button variant="secondary" onClick={handleDiscard} disabled={saving}>
+                  Discard
+                </Button>
+              </>
+            )}
+            <Button onClick={handleSave} disabled={saving || !hasUnsaved}>
+              <Save size={16} /> {saving ? "Saving…" : "Save All Changes"}
+            </Button>
+          </div>
         </div>
 
-        <Button onClick={handleSave} disabled={saving}>
-          <Save size={16} /> {saving ? "Saving…" : "Save All Changes"}
-        </Button>
+        <div
+          role="tablist"
+          aria-label="Settings sections"
+          className="flex gap-1 overflow-x-auto border-b border-navy-100"
+        >
+          {TABS.map((t) => {
+            const Icon = t.icon;
+            const active = t.id === activeTab;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => selectTab(t.id)}
+                className={`relative flex items-center gap-2 whitespace-nowrap px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors ${
+                  active
+                    ? "border-marigold-500 text-navy-800"
+                    : "border-transparent text-navy-500 hover:text-navy-700 hover:border-navy-200"
+                }`}
+              >
+                <Icon size={16} />
+                {t.label}
+                {dirtyTabs.has(t.id) && (
+                  <span
+                    className="h-1.5 w-1.5 rounded-full bg-amber-500"
+                    title="Unsaved changes"
+                  />
+                )}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {message && <Banner type={message.type}>{message.text}</Banner>}
+      <div className="space-y-6 pt-4">
+        {message && <Banner type={message.type}>{message.text}</Banner>}
 
-      <Card title="College identity">
+        <p className="text-sm text-navy-500">{tab.description}</p>
+
+        {activeTab === "general" && <GeneralTab {...helpers} />}
+        {activeTab === "homepage" && <HomepageTab {...helpers} />}
+        {activeTab === "about" && <AboutTab {...helpers} />}
+        {activeTab === "contact" && <ContactTab {...helpers} />}
+        {activeTab === "seasonal" && <SeasonalTab {...helpers} />}
+        {activeTab === "advanced" && <AdvancedTab {...helpers} />}
+
+        <div className="flex justify-end pb-6">
+          <Button onClick={handleSave} disabled={saving || !hasUnsaved}>
+            <Save size={16} /> {saving ? "Saving…" : "Save All Changes"}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Shared bits                                                         */
+/* ------------------------------------------------------------------ */
+
+function ToggleRow({ checked, onChange, title, hint }) {
+  return (
+    <div className="flex items-start justify-between gap-4 py-1">
+      <div>
+        <p className="text-sm font-medium text-navy-800">{title}</p>
+        {hint && <p className="text-xs text-navy-500 mt-0.5">{hint}</p>}
+      </div>
+      <Switch checked={checked} onChange={onChange} />
+    </div>
+  );
+}
+
+function ShortcutLink({ to, icon: Icon, children }) {
+  return (
+    <RouterLink
+      to={to}
+      className="flex items-center justify-between gap-3 rounded-lg border border-navy-100 px-4 py-3 text-sm text-navy-700 hover:border-marigold-300 hover:bg-marigold-50/40 transition-colors"
+    >
+      <span className="flex items-center gap-2">
+        {Icon && <Icon size={16} className="text-navy-400" />}
+        {children}
+      </span>
+      <ExternalLink size={14} className="text-navy-300" />
+    </RouterLink>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* General                                                             */
+/* ------------------------------------------------------------------ */
+
+function GeneralTab({ settings, set }) {
+  return (
+    <>
+      <Card
+        title="College identity"
+        description="Name and logo used in the navbar, footer and page titles."
+      >
         <div className="grid md:grid-cols-2 gap-4">
           <Field label="College name">
             <Input
@@ -354,10 +424,7 @@ export default function AdminSettings() {
             />
           </Field>
 
-          <Field
-            label="Short name"
-            hint="Used in compact spaces like the navbar"
-          >
+          <Field label="Short name" hint="Used in compact spaces like the navbar">
             <Input
               value={settings.collegeShortName}
               onChange={(e) => set("collegeShortName", e.target.value)}
@@ -388,122 +455,46 @@ export default function AdminSettings() {
         </div>
       </Card>
 
-      
-<Card title="Dashain seasonal theme">
-  <div className="space-y-4">
-    <label className="flex items-start gap-3">
-      <input
-        type="checkbox"
-        checked={Boolean(settings.dashainTheme?.enabled)}
-        onChange={(e) => setDashainTheme("enabled", e.target.checked)}
-      />
-      <span>
-        <span className="block font-medium">Enable Dashain theme</span>
-        <span className="block text-sm text-gray-500">
-          Enable seasonal kite decorations on the homepage.
-        </span>
-      </span>
-    </label>
-
-    <label className="flex items-start gap-3">
-      <input
-        type="checkbox"
-        checked={settings.dashainTheme?.autoSchedule !== false}
-        onChange={(e) =>
-          setDashainTheme("autoSchedule", e.target.checked)
-        }
-      />
-      <span>
-        <span className="block font-medium">Schedule automatically</span>
-        <span className="block text-sm text-gray-500">
-          Show the theme only between the selected dates.
-        </span>
-      </span>
-    </label>
-
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      <label className="block">
-        <span className="mb-1 block text-sm font-medium">End date</span>
-        <input
-          type="date"
-          value={settings.dashainTheme?.endDate || ""}
-          onChange={(e) => setDashainTheme("endDate", e.target.value)}
-          className="w-full rounded-lg border border-gray-300 px-3 py-2"
-        />
-      </label>
-    </div>
-
-    <label className="flex items-start gap-3">
-      <input
-        type="checkbox"
-        checked={settings.dashainTheme?.showFlyingKites !== false}
-        onChange={(e) =>
-          setDashainTheme("showFlyingKites", e.target.checked)
-        }
-      />
-      <span>
-        <span className="block font-medium">Show flying kites</span>
-        <span className="block text-sm text-gray-500">
-          Control the animated kites in the hero.
-        </span>
-      </span>
-    </label>
-
-    <label className="flex items-start gap-3">
-      <input
-        type="checkbox"
-        checked={settings.dashainTheme?.showHomepageKites !== false}
-        onChange={(e) =>
-          setDashainTheme("showHomepageKites", e.target.checked)
-        }
-      />
-      <span>
-        <span className="block font-medium">Show homepage kites</span>
-        <span className="block text-sm text-gray-500">
-          Show decorative kites across the homepage, including near Why Choose Us.
-        </span>
-      </span>
-    </label>
-
-    <label className="block">
-      <span className="mb-1 block text-sm font-medium">
-        Homepage kite count
-      </span>
-      <select
-        value={String(settings.dashainTheme?.homepageKiteCount ?? 6)}
-        onChange={(e) =>
-          setDashainTheme("homepageKiteCount", Number(e.target.value))
-        }
-        className="w-full rounded-lg border border-gray-300 px-3 py-2"
+      <Card
+        title="Announcement bar"
+        description="The scrolling strip at the very top of every page."
       >
-        {Array.from({ length: 11 }, (_, index) => index + 2).map((count) => (
-          <option key={count} value={count}>
-            {count} kites
-          </option>
-        ))}
-      </select>
-    </label>
+        <div className="space-y-4">
+          <ToggleRow
+            title="Show announcement bar"
+            checked={Boolean(settings.announcementBarEnabled)}
+            onChange={(v) => set("announcementBarEnabled", v)}
+          />
 
-    <label className="flex items-start gap-3">
-      <input
-        type="checkbox"
-        checked={settings.dashainTheme?.showKiteStrings !== false}
-        onChange={(e) =>
-          setDashainTheme("showKiteStrings", e.target.checked)
-        }
-      />
-      <span>
-        <span className="block font-medium">Show white kite strings</span>
-        <span className="block text-sm text-gray-500">
-          Control the decorative strings independently.
-        </span>
-      </span>
-    </label>
-  </div>
-</Card>
+          <Field label="Announcement text">
+            <Input
+              value={settings.announcementBarText}
+              onChange={(e) => set("announcementBarText", e.target.value)}
+            />
+          </Field>
+        </div>
+      </Card>
 
+      <Card title="Footer" description="Shown at the bottom of every page.">
+        <Field label="Footer note">
+          <Input
+            value={settings.footerNote}
+            onChange={(e) => set("footerNote", e.target.value)}
+          />
+        </Field>
+      </Card>
+    </>
+  );
+}
 
-      <Card title="Homepage hero section">
+/* ------------------------------------------------------------------ */
+/* Homepage                                                            */
+/* ------------------------------------------------------------------ */
+
+function HomepageTab({ settings, set, setListItem, addListItem, removeListItem }) {
+  return (
+    <>
+      <Card title="1. Hero section" description="The large banner at the top of the homepage.">
         <div className="space-y-4">
           <Field label="Headline">
             <Input
@@ -521,14 +512,14 @@ export default function AdminSettings() {
           </Field>
 
           <div className="grid md:grid-cols-2 gap-4">
-            <Field label="Call-to-action text">
+            <Field label="Button text">
               <Input
                 value={settings.heroCtaText}
                 onChange={(e) => set("heroCtaText", e.target.value)}
               />
             </Field>
 
-            <Field label="Call-to-action link">
+            <Field label="Button link">
               <Input
                 value={settings.heroCtaLink}
                 onChange={(e) => set("heroCtaLink", e.target.value)}
@@ -556,10 +547,13 @@ export default function AdminSettings() {
       </Card>
 
       <Card
-        title="Homepage Hero status log card"
-        description="The terminal-style card shown next to the hero headline. Leave 'Value' blank on college/affiliation/contact rows to auto-fill from College Identity / Contact info above."
+        title="2. Hero status card"
+        description="The terminal-style card next to the hero headline. Leave 'Value' blank on college/affiliation/contact rows to fill it in automatically from the General and Contact tabs."
         action={
-          <Button variant="secondary" onClick={addHeroStatusRow}>
+          <Button
+            variant="secondary"
+            onClick={() => addListItem("heroStatusLog", { label: "", value: "" })}
+          >
             <Plus size={16} /> Add row
           </Button>
         }
@@ -570,18 +564,20 @@ export default function AdminSettings() {
               <Input
                 placeholder="Label (e.g. college)"
                 value={row.label}
-                onChange={(e) => setHeroStatusRow(i, "label", e.target.value)}
+                onChange={(e) =>
+                  setListItem("heroStatusLog", i, "label", e.target.value)
+                }
               />
-
               <Input
                 placeholder="Value (optional)"
                 value={row.value}
-                onChange={(e) => setHeroStatusRow(i, "value", e.target.value)}
+                onChange={(e) =>
+                  setListItem("heroStatusLog", i, "value", e.target.value)
+                }
               />
-
               <IconButton
                 variant="danger"
-                onClick={() => removeHeroStatusRow(i)}
+                onClick={() => removeListItem("heroStatusLog", i)}
               >
                 <Trash2 size={16} />
               </IconButton>
@@ -591,10 +587,19 @@ export default function AdminSettings() {
       </Card>
 
       <Card
-        title="Homepage Why Choose Us cards"
-        description="The four feature cards shown on the homepage under 'Why Choose Us?'"
+        title="3. Why Choose Us cards"
+        description="The feature cards under 'Why Choose Us?'."
         action={
-          <Button variant="secondary" onClick={addWhyChooseUsItem}>
+          <Button
+            variant="secondary"
+            onClick={() =>
+              addListItem("whyChooseUs", {
+                icon: "GraduationCap",
+                title: "",
+                description: "",
+              })
+            }
+          >
             <Plus size={16} /> Add card
           </Button>
         }
@@ -607,7 +612,9 @@ export default function AdminSettings() {
             >
               <Select
                 value={item.icon}
-                onChange={(e) => setWhyChooseUsItem(i, "icon", e.target.value)}
+                onChange={(e) =>
+                  setListItem("whyChooseUs", i, "icon", e.target.value)
+                }
               >
                 {ICON_OPTIONS.map((opt) => (
                   <option key={opt} value={opt}>
@@ -621,23 +628,22 @@ export default function AdminSettings() {
                   placeholder="Title"
                   value={item.title}
                   onChange={(e) =>
-                    setWhyChooseUsItem(i, "title", e.target.value)
+                    setListItem("whyChooseUs", i, "title", e.target.value)
                   }
                 />
-
                 <Textarea
                   rows={2}
                   placeholder="Description"
                   value={item.description}
                   onChange={(e) =>
-                    setWhyChooseUsItem(i, "description", e.target.value)
+                    setListItem("whyChooseUs", i, "description", e.target.value)
                   }
                 />
               </div>
 
               <IconButton
                 variant="danger"
-                onClick={() => removeWhyChooseUsItem(i)}
+                onClick={() => removeListItem("whyChooseUs", i)}
               >
                 <Trash2 size={16} />
               </IconButton>
@@ -646,16 +652,51 @@ export default function AdminSettings() {
         </div>
       </Card>
 
-      <Card title="About, mission & vision">
-        <div className="space-y-4">
-          <Field label="About summary">
-            <Textarea
-              rows={3}
-              value={settings.aboutSummary}
-              onChange={(e) => set("aboutSummary", e.target.value)}
-            />
-          </Field>
+      <Card
+        title="Further down the homepage"
+        description="These sections get their content from their own admin pages."
+      >
+        <div className="grid sm:grid-cols-2 gap-2">
+          <ShortcutLink to="/admin/courses">Programs overview</ShortcutLink>
+          <ShortcutLink to="/admin/events">Event countdown & events</ShortcutLink>
+          <ShortcutLink to="/admin/notices">News & notices</ShortcutLink>
+          <ShortcutLink to="/admin/placement-partners">Placement partners</ShortcutLink>
+          <ShortcutLink to="/admin/blog">Blog</ShortcutLink>
+          <ShortcutLink to="/admin/visibility" icon={Eye}>
+            Show / hide homepage sections
+          </ShortcutLink>
+        </div>
+      </Card>
+    </>
+  );
+}
 
+/* ------------------------------------------------------------------ */
+/* About                                                               */
+/* ------------------------------------------------------------------ */
+
+function AboutTab({
+  settings,
+  set,
+  setAboutField,
+  addAboutItem,
+  removeAboutItem,
+  setLeadership,
+}) {
+  return (
+    <>
+      <Card title="1. Introduction" description="The summary at the top of the About page.">
+        <Field label="About summary">
+          <Textarea
+            rows={3}
+            value={settings.aboutSummary}
+            onChange={(e) => set("aboutSummary", e.target.value)}
+          />
+        </Field>
+      </Card>
+
+      <Card title="2. Mission & vision">
+        <div className="space-y-4">
           <Field label="Mission statement">
             <Textarea
               rows={2}
@@ -675,70 +716,116 @@ export default function AdminSettings() {
       </Card>
 
       <Card
-        title="About page — Our Journey timeline"
-        description="Shown as the milestone timeline on the About page"
+        title="3. Board of Directors"
         action={
           <Button
             variant="secondary"
             onClick={() =>
-              addAboutItem("timeline", {
-                year: "",
-                title: "",
+              addAboutItem("boardOfDirectors", {
+                name: "",
+                position: "",
+                photoUrl: "",
                 description: "",
+                order: (settings.about?.boardOfDirectors?.length || 0) + 1,
+                isActive: true,
               })
             }
           >
-            <Plus size={16} /> Add milestone
+            <Plus size={16} /> Add member
           </Button>
         }
       >
         <div className="space-y-3">
-          {(settings.about?.timeline || []).map((item, i) => (
-            <div
-              key={i}
-              className="grid md:grid-cols-[100px_1fr_36px] gap-2 items-start bg-navy-50/50 p-3 rounded-lg"
-            >
-              <Input
-                placeholder="Year"
-                value={item.year}
-                onChange={(e) =>
-                  setAboutField("timeline", i, "year", e.target.value)
-                }
-              />
-
-              <div className="space-y-2">
-                <Input
-                  placeholder="Title"
-                  value={item.title}
-                  onChange={(e) =>
-                    setAboutField("timeline", i, "title", e.target.value)
-                  }
-                />
-
-                <Textarea
-                  rows={2}
-                  placeholder="Description"
-                  value={item.description}
-                  onChange={(e) =>
-                    setAboutField("timeline", i, "description", e.target.value)
-                  }
-                />
+          {(settings.about?.boardOfDirectors || []).map((member, i) => (
+            <div key={i} className="space-y-3 bg-navy-50/50 p-3 rounded-lg">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-sm font-medium text-navy-800">
+                  {member.name || `Board member ${i + 1}`}
+                </p>
+                <IconButton
+                  variant="danger"
+                  onClick={() => removeAboutItem("boardOfDirectors", i)}
+                >
+                  <Trash2 size={16} />
+                </IconButton>
               </div>
 
-              <IconButton
-                variant="danger"
-                onClick={() => removeAboutItem("timeline", i)}
-              >
-                <Trash2 size={16} />
-              </IconButton>
+              <div className="grid md:grid-cols-2 gap-3">
+                <Field label="Name">
+                  <Input
+                    placeholder="e.g. Dilli Raj Khanal, Ph.D."
+                    value={member.name || ""}
+                    onChange={(e) =>
+                      setAboutField("boardOfDirectors", i, "name", e.target.value)
+                    }
+                  />
+                </Field>
+
+                <Field label="Position">
+                  <Input
+                    placeholder="e.g. Chairman"
+                    value={member.position || ""}
+                    onChange={(e) =>
+                      setAboutField("boardOfDirectors", i, "position", e.target.value)
+                    }
+                  />
+                </Field>
+              </div>
+
+              <Field label="Photo">
+                <ImageUpload
+                  value={member.photoUrl || ""}
+                  onChange={(url) =>
+                    setAboutField("boardOfDirectors", i, "photoUrl", url)
+                  }
+                  shape="square"
+                />
+              </Field>
+
+              <Field label="Description" hint="Optional">
+                <Textarea
+                  rows={2}
+                  value={member.description || ""}
+                  onChange={(e) =>
+                    setAboutField("boardOfDirectors", i, "description", e.target.value)
+                  }
+                />
+              </Field>
+
+              <div className="grid md:grid-cols-2 gap-3 items-end">
+                <Field label="Display order">
+                  <Input
+                    type="number"
+                    value={member.order ?? i + 1}
+                    onChange={(e) =>
+                      setAboutField(
+                        "boardOfDirectors",
+                        i,
+                        "order",
+                        Number(e.target.value),
+                      )
+                    }
+                  />
+                </Field>
+
+                <div className="pb-1.5">
+                  <ToggleRow
+                    title="Show on website"
+                    checked={member.isActive !== false}
+                    onChange={(v) =>
+                      setAboutField("boardOfDirectors", i, "isActive", v)
+                    }
+                  />
+                </div>
+              </div>
             </div>
           ))}
         </div>
       </Card>
 
       <Card
-        title="About page — Core Values"
-        description="Shown as the 'What Sets Us Apart' cards on the About page"
+        title="4. Core values"
+        description="The 'What Sets Us Apart' cards."
         action={
           <Button
             variant="secondary"
@@ -763,9 +850,7 @@ export default function AdminSettings() {
             >
               <Select
                 value={item.icon}
-                onChange={(e) =>
-                  setAboutField("values", i, "icon", e.target.value)
-                }
+                onChange={(e) => setAboutField("values", i, "icon", e.target.value)}
               >
                 {ICON_OPTIONS.map((opt) => (
                   <option key={opt} value={opt}>
@@ -795,14 +880,11 @@ export default function AdminSettings() {
                     setAboutField("values", i, "title", e.target.value)
                   }
                 />
-
                 <Textarea
                   rows={2}
                   placeholder="Description"
                   value={item.text}
-                  onChange={(e) =>
-                    setAboutField("values", i, "text", e.target.value)
-                  }
+                  onChange={(e) => setAboutField("values", i, "text", e.target.value)}
                 />
               </div>
 
@@ -817,106 +899,63 @@ export default function AdminSettings() {
         </div>
       </Card>
 
-      {/* Board of Directors */}
       <Card
-        title="About page — Board of Directors"
-        description="Manage the Board of Directors displayed on the About page"
+        title="5. Our Journey timeline"
         action={
-          <Button variant="secondary" onClick={addBoardMember}>
-            <Plus size={16} /> Add member
+          <Button
+            variant="secondary"
+            onClick={() =>
+              addAboutItem("timeline", { year: "", title: "", description: "" })
+            }
+          >
+            <Plus size={16} /> Add milestone
           </Button>
         }
       >
         <div className="space-y-3">
-          {(settings.about?.boardOfDirectors || []).map((member, i) => (
-            <div key={i} className="space-y-3 bg-navy-50/50 p-3 rounded-lg">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-navy-800">
-                    Board Member {i + 1}
-                  </p>
-                </div>
+          {(settings.about?.timeline || []).map((item, i) => (
+            <div
+              key={i}
+              className="grid md:grid-cols-[100px_1fr_36px] gap-2 items-start bg-navy-50/50 p-3 rounded-lg"
+            >
+              <Input
+                placeholder="Year"
+                value={item.year}
+                onChange={(e) =>
+                  setAboutField("timeline", i, "year", e.target.value)
+                }
+              />
 
-                <IconButton
-                  variant="danger"
-                  onClick={() => removeBoardMember(i)}
-                >
-                  <Trash2 size={16} />
-                </IconButton>
-              </div>
-
-              <div className="grid md:grid-cols-2 gap-3">
-                <Field label="Name">
-                  <Input
-                    placeholder="e.g. Dilli Raj Khanal, Ph.D."
-                    value={member.name || ""}
-                    onChange={(e) => setBoardMember(i, "name", e.target.value)}
-                  />
-                </Field>
-
-                <Field label="Position">
-                  <Input
-                    placeholder="e.g. Chairman"
-                    value={member.position || ""}
-                    onChange={(e) =>
-                      setBoardMember(i, "position", e.target.value)
-                    }
-                  />
-                </Field>
-              </div>
-
-              <Field label="Photo">
-                <ImageUpload
-                  value={member.photoUrl || ""}
-                  onChange={(url) => setBoardMember(i, "photoUrl", url)}
-                  shape="square"
-                />
-              </Field>
-
-              <Field label="Description" hint="Optional">
-                <Textarea
-                  rows={2}
-                  placeholder="Optional description"
-                  value={member.description || ""}
+              <div className="space-y-2">
+                <Input
+                  placeholder="Title"
+                  value={item.title}
                   onChange={(e) =>
-                    setBoardMember(i, "description", e.target.value)
+                    setAboutField("timeline", i, "title", e.target.value)
                   }
                 />
-              </Field>
-
-              <div className="grid md:grid-cols-2 gap-3">
-                <Field label="Display order">
-                  <Input
-                    type="number"
-                    value={member.order ?? i + 1}
-                    onChange={(e) =>
-                      setBoardMember(i, "order", Number(e.target.value))
-                    }
-                  />
-                </Field>
-
-                <label className="flex items-center gap-2 cursor-pointer self-end pb-2">
-                  <input
-                    type="checkbox"
-                    checked={member.isActive !== false}
-                    onChange={(e) =>
-                      setBoardMember(i, "isActive", e.target.checked)
-                    }
-                    className="rounded text-marigold focus:ring-marigold"
-                  />
-
-                  <span className="text-sm text-navy-700">Show on website</span>
-                </label>
+                <Textarea
+                  rows={2}
+                  placeholder="Description"
+                  value={item.description}
+                  onChange={(e) =>
+                    setAboutField("timeline", i, "description", e.target.value)
+                  }
+                />
               </div>
+
+              <IconButton
+                variant="danger"
+                onClick={() => removeAboutItem("timeline", i)}
+              >
+                <Trash2 size={16} />
+              </IconButton>
             </div>
           ))}
         </div>
       </Card>
 
-      <Card
-        title="About page — Leadership quote"
-        description="The featured quote block on the About page"
-      >
+      <Card title="6. Leadership quote" description="The featured quote at the end of the About page.">
         <div className="space-y-4">
           <Field label="Quote">
             <Textarea
@@ -943,46 +982,26 @@ export default function AdminSettings() {
           </div>
         </div>
       </Card>
+    </>
+  );
+}
 
-      <Card
-        title="Quick stats"
-        description="Shown as animated counters on the homepage"
-        action={
-          <Button variant="secondary" onClick={addStat}>
-            <Plus size={16} /> Add stat
-          </Button>
-        }
-      >
-        <div className="space-y-2">
-          {(settings.stats || []).map((s, i) => (
-            <div key={i} className="grid grid-cols-[1fr_100px_80px_36px] gap-2">
-              <Input
-                placeholder="Label"
-                value={s.label}
-                onChange={(e) => setStat(i, "label", e.target.value)}
-              />
+/* ------------------------------------------------------------------ */
+/* Contact & Social                                                    */
+/* ------------------------------------------------------------------ */
 
-              <Input
-                type="number"
-                placeholder="Value"
-                value={s.value}
-                onChange={(e) => setStat(i, "value", Number(e.target.value))}
-              />
+const SOCIAL_FIELDS = [
+  { key: "facebook", label: "Facebook", placeholder: "https://facebook.com/yourcollege" },
+  { key: "instagram", label: "Instagram" },
+  { key: "youtube", label: "YouTube" },
+  { key: "linkedin", label: "LinkedIn" },
+  { key: "twitter", label: "Twitter / X" },
+  { key: "tiktok", label: "TikTok" },
+];
 
-              <Input
-                placeholder="Suffix (+)"
-                value={s.suffix}
-                onChange={(e) => setStat(i, "suffix", e.target.value)}
-              />
-
-              <IconButton variant="danger" onClick={() => removeStat(i)}>
-                <Trash2 size={16} />
-              </IconButton>
-            </div>
-          ))}
-        </div>
-      </Card>
-
+function ContactTab({ settings, set, setNested }) {
+  return (
+    <>
       <Card title="Contact information">
         <div className="grid md:grid-cols-2 gap-4">
           <Field label="Address">
@@ -1013,7 +1032,11 @@ export default function AdminSettings() {
             />
           </Field>
 
-          <Field label="Google Maps embed URL" className="md:col-span-2">
+          <Field
+            label="Google Maps embed URL"
+            hint="Shown on the Contact page."
+            className="md:col-span-2"
+          >
             <Input
               value={settings.mapEmbedUrl}
               onChange={(e) => set("mapEmbedUrl", e.target.value)}
@@ -1024,197 +1047,195 @@ export default function AdminSettings() {
 
       <Card
         title="Social media links"
-        description="Update the Facebook, Instagram and other links shown in the footer"
+        description="Shown as icons in the footer. Leave a field blank to hide that icon."
       >
         <div className="grid md:grid-cols-2 gap-4">
-          <Field
-            label={
-              <span className="flex items-center gap-1.5">
-                <LinkIcon size={14} /> Facebook
-              </span>
-            }
-          >
-            <Input
-              value={settings.socialLinks?.facebook || ""}
-              onChange={(e) => setSocial("facebook", e.target.value)}
-              placeholder="https://facebook.com/yourcollege"
-            />
-          </Field>
-
-          <Field
-            label={
-              <span className="flex items-center gap-1.5">
-                <LinkIcon size={14} /> Instagram
-              </span>
-            }
-          >
-            <Input
-              value={settings.socialLinks?.instagram || ""}
-              onChange={(e) => setSocial("instagram", e.target.value)}
-            />
-          </Field>
-
-          <Field
-            label={
-              <span className="flex items-center gap-1.5">
-                <LinkIcon size={14} /> YouTube
-              </span>
-            }
-          >
-            <Input
-              value={settings.socialLinks?.youtube || ""}
-              onChange={(e) => setSocial("youtube", e.target.value)}
-            />
-          </Field>
-
-          <Field
-            label={
-              <span className="flex items-center gap-1.5">
-                <LinkIcon size={14} /> LinkedIn
-              </span>
-            }
-          >
-            <Input
-              value={settings.socialLinks?.linkedin || ""}
-              onChange={(e) => setSocial("linkedin", e.target.value)}
-            />
-          </Field>
-
-          <Field
-            label={
-              <span className="flex items-center gap-1.5">
-                <LinkIcon size={14} /> Twitter / X
-              </span>
-            }
-          >
-            <Input
-              value={settings.socialLinks?.twitter || ""}
-              onChange={(e) => setSocial("twitter", e.target.value)}
-            />
-          </Field>
-
-          <Field label="TikTok">
-            <Input
-              value={settings.socialLinks?.tiktok || ""}
-              onChange={(e) => setSocial("tiktok", e.target.value)}
-            />
-          </Field>
-        </div>
-      </Card>
-
-      <Card
-        title="Navbar Downloads"
-        description="The navbar's Downloads dropdown (Model Questions, Past Questions, etc.) is now managed on its own page."
-        action={
-          <RouterLink to="/admin/downloads">
-            <Button variant="secondary">
-              <FileDown size={16} /> Manage Downloads
-            </Button>
-          </RouterLink>
-        }
-      >
-        <p className="text-xs text-navy-400">
-          Add, edit, or remove as many downloadable files as you like — each
-          with its own title and category.
-        </p>
-      </Card>
-
-      {/* Component Toggles Section */}
-      <Card
-        title="Component Toggles"
-        description="Control the visibility of specific pages and sections across the site"
-        action={
-          <RouterLink to="/admin/visibility">
-            <Button variant="secondary">
-              <Eye size={16} /> Open full Visibility manager
-            </Button>
-          </RouterLink>
-        }
-      >
-        <div className="space-y-3">
-          <label className="flex items-center gap-2 cursor-pointer p-2 bg-navy-50/50 dark:bg-navy-800/30 rounded-lg">
-            <input
-              type="checkbox"
-              checked={settings.features?.blogDisabled || false}
-              onChange={(e) => setFeature("blogDisabled", e.target.checked)}
-              className="rounded text-marigold focus:ring-marigold"
-            />
-
-            <div>
-              <span className="text-sm font-medium text-navy-800 dark:text-paper">
-                Disable Blog Module
-              </span>
-
-              <p className="text-xs text-navy-500">
-                When checked, hides the Blog link from the navbar and disables
-                the blog section.
-              </p>
-            </div>
-          </label>
-
-          <p className="text-xs text-navy-400 px-2">
-            For fine-grained control over every page and section (hero banners,
-            timelines, individual blocks), use the{" "}
-            <RouterLink
-              to="/admin/visibility"
-              className="text-marigold-600 font-semibold hover:underline"
+          {SOCIAL_FIELDS.map((f) => (
+            <Field
+              key={f.key}
+              label={
+                <span className="flex items-center gap-1.5">
+                  <LinkIcon size={14} /> {f.label}
+                </span>
+              }
             >
-              Page &amp; Section Visibility
-            </RouterLink>{" "}
-            manager.
-          </p>
+              <Input
+                value={settings.socialLinks?.[f.key] || ""}
+                onChange={(e) => setNested("socialLinks", f.key, e.target.value)}
+                placeholder={f.placeholder}
+              />
+            </Field>
+          ))}
         </div>
       </Card>
+    </>
+  );
+}
 
-      <Card title="Announcement bar">
-        <div className="space-y-3">
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={settings.announcementBarEnabled}
-              onChange={(e) => set("announcementBarEnabled", e.target.checked)}
-            />
+/* ------------------------------------------------------------------ */
+/* Seasonal                                                            */
+/* ------------------------------------------------------------------ */
 
-            <span className="text-sm text-navy-700">
-              Show announcement bar at the top of the site
-            </span>
-          </label>
+function SeasonalTab({ settings, setNested }) {
+  const theme = settings.dashainTheme || {};
+  const setTheme = (field, value) => setNested("dashainTheme", field, value);
+  const scheduled = theme.autoSchedule !== false;
+  const missingDates = theme.enabled && scheduled && (!theme.startDate || !theme.endDate);
 
-          <Field label="Announcement text">
-            <Input
-              value={settings.announcementBarText}
-              onChange={(e) => set("announcementBarText", e.target.value)}
-            />
-          </Field>
-        </div>
-      </Card>
+  return (
+    <Card
+      title="Dashain theme"
+      description="Seasonal kite decorations on the homepage."
+    >
+      <div className="space-y-5">
+        <ToggleRow
+          title="Enable Dashain theme"
+          checked={Boolean(theme.enabled)}
+          onChange={(v) => setTheme("enabled", v)}
+        />
 
-      <Card title="Footer">
-        <Field label="Footer note">
-          <Input
-            value={settings.footerNote}
-            onChange={(e) => set("footerNote", e.target.value)}
+        <div className="border-t border-navy-100 pt-4 space-y-4">
+          <ToggleRow
+            title="Schedule automatically"
+            hint="Show the theme only between the start and end dates."
+            checked={scheduled}
+            onChange={(v) => setTheme("autoSchedule", v)}
           />
-        </Field>
+
+          {scheduled && (
+            <div className="grid sm:grid-cols-2 gap-4">
+              <Field label="Start date">
+                <Input
+                  type="date"
+                  value={theme.startDate || ""}
+                  onChange={(e) => setTheme("startDate", e.target.value)}
+                />
+              </Field>
+              <Field label="End date">
+                <Input
+                  type="date"
+                  value={theme.endDate || ""}
+                  onChange={(e) => setTheme("endDate", e.target.value)}
+                />
+              </Field>
+            </div>
+          )}
+
+          {missingDates && (
+            <Banner type="error">
+              Set both a start and an end date, or the theme won't appear.
+            </Banner>
+          )}
+        </div>
+
+        <div className="border-t border-navy-100 pt-4 space-y-4">
+          <ToggleRow
+            title="Flying kites in the hero"
+            checked={theme.showFlyingKites !== false}
+            onChange={(v) => setTheme("showFlyingKites", v)}
+          />
+
+          <ToggleRow
+            title="Kites across the homepage"
+            hint="Decorative kites further down the page, including near Why Choose Us."
+            checked={theme.showHomepageKites !== false}
+            onChange={(v) => setTheme("showHomepageKites", v)}
+          />
+
+          <Field label="Number of homepage kites">
+            <Select
+              value={String(theme.homepageKiteCount ?? 8)}
+              onChange={(e) => setTheme("homepageKiteCount", Number(e.target.value))}
+            >
+              {Array.from({ length: 11 }, (_, i) => i + 2).map((count) => (
+                <option key={count} value={count}>
+                  {count} kites
+                </option>
+              ))}
+            </Select>
+          </Field>
+
+          <ToggleRow
+            title="White kite strings"
+            checked={theme.showKiteStrings !== false}
+            onChange={(v) => setTheme("showKiteStrings", v)}
+          />
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Advanced                                                            */
+/* ------------------------------------------------------------------ */
+
+function AdvancedTab({ settings, setNested, setListItem, addListItem, removeListItem }) {
+  return (
+    <>
+      <Card title="Modules">
+        <ToggleRow
+          title="Disable Blog"
+          hint="Hides the Blog link from the navbar and turns off the blog pages."
+          checked={Boolean(settings.features?.blogDisabled)}
+          onChange={(v) => setNested("features", "blogDisabled", v)}
+        />
       </Card>
 
-      <p className="text-xs text-navy-400 px-2">
-        To invite new admins/editors, change your password, or manage existing
-        accounts, see{" "}
-        <RouterLink
-          to="/admin/users"
-          className="text-marigold-600 font-semibold hover:underline"
-        >
-          User Management
-        </RouterLink>
-        .
-      </p>
+      <Card title="Related admin pages">
+        <div className="grid sm:grid-cols-2 gap-2">
+          <ShortcutLink to="/admin/visibility" icon={Eye}>
+            Page & section visibility
+          </ShortcutLink>
+          <ShortcutLink to="/admin/downloads" icon={FileDown}>
+            Navbar downloads
+          </ShortcutLink>
+          <ShortcutLink to="/admin/users" icon={UsersIcon}>
+            Users & passwords
+          </ShortcutLink>
+        </div>
+      </Card>
 
-      <div className="flex justify-end pb-6">
-        <Button onClick={handleSave} disabled={saving}>
-          <Save size={16} /> {saving ? "Saving…" : "Save All Changes"}
-        </Button>
-      </div>
-    </div>
+      <Card
+        title="Quick stats"
+        description="Animated counters (e.g. '2000+ Students'). Not currently shown on any page of the site."
+        action={
+          <Button
+            variant="secondary"
+            onClick={() => addListItem("stats", { label: "", value: 0, suffix: "" })}
+          >
+            <Plus size={16} /> Add stat
+          </Button>
+        }
+      >
+        <div className="space-y-2">
+          {(settings.stats || []).map((s, i) => (
+            <div key={i} className="grid grid-cols-[1fr_100px_80px_36px] gap-2">
+              <Input
+                placeholder="Label"
+                value={s.label}
+                onChange={(e) => setListItem("stats", i, "label", e.target.value)}
+              />
+              <Input
+                type="number"
+                placeholder="Value"
+                value={s.value}
+                onChange={(e) =>
+                  setListItem("stats", i, "value", Number(e.target.value))
+                }
+              />
+              <Input
+                placeholder="Suffix (+)"
+                value={s.suffix}
+                onChange={(e) => setListItem("stats", i, "suffix", e.target.value)}
+              />
+              <IconButton variant="danger" onClick={() => removeListItem("stats", i)}>
+                <Trash2 size={16} />
+              </IconButton>
+            </div>
+          ))}
+        </div>
+      </Card>
+    </>
   );
 }
