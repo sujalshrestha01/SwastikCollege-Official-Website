@@ -162,21 +162,31 @@ export default function Navbar() {
             href={STUDENT_LOGIN_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 bg-[#D9383A] hover:bg-[#b92e30] text-white font-semibold text-sm px-4 py-2 rounded-full transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 bg-marigold hover:bg-marigold-500 text-navy-900 font-semibold text-sm px-4 py-2 rounded-full transition-colors whitespace-nowrap shrink-0"
           >
             <LogIn size={16} aria-hidden="true" />
             Student Login
           </a>
-          <Link
+          {/* <Link
             to="/contact"
             className="bg-marigold hover:bg-marigold-500 text-navy-900 font-semibold text-sm px-4 py-2 rounded-full transition-colors whitespace-nowrap shrink-0"
           >
             Apply Now
-          </Link>
+          </Link> */}
         </div>
 
         {/* Mobile Action Controls */}
         <div className="flex xl:hidden items-center gap-1 shrink-0">
+          <a
+            href={STUDENT_LOGIN_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Student Login"
+            className="inline-flex items-center gap-1.5 bg-marigold hover:bg-marigold-500 text-navy-900 font-semibold text-xs px-3 py-1.5 rounded-full transition-colors whitespace-nowrap shrink-0 mr-1"
+          >
+            <LogIn size={14} aria-hidden="true" />
+            Login
+          </a>
           <button
             onClick={toggleTheme}
             aria-label="Toggle dark mode"
@@ -260,17 +270,8 @@ export default function Navbar() {
               ),
             )}
 
-            <div className="flex justify-end gap-2 pt-4 mt-1">
-              <a
-                href={STUDENT_LOGIN_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => setOpen(false)}
-                className="inline-flex items-center gap-1.5 bg-[#D9383A] hover:bg-[#b92e30] text-white font-semibold text-xs px-4 py-2 rounded-full transition-colors"
-              >
-                <LogIn size={14} aria-hidden="true" />
-                Student Login
-              </a>
+            {/* Apply Now (hidden for now; Login lives in the top bar on mobile):
+            <div className="flex justify-end pt-4 mt-1">
               <Link
                 to="/contact"
                 onClick={() => setOpen(false)}
@@ -278,7 +279,7 @@ export default function Navbar() {
               >
                 Apply Now
               </Link>
-            </div>
+            </div> */}
           </div>
         </div>
       )}
