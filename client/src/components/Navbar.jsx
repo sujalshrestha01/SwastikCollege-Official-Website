@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, NavLink, useLocation } from "react-router";
-import { Menu, X, Sun, Moon, ChevronDown } from "lucide-react";
+import { Menu, X, Sun, Moon, ChevronDown, LogIn } from "lucide-react";
 import { useTheme } from "../context/ThemeContext";
 import { useSettings } from "../context/SettingsContext";
 import { resolveImageUrl } from "../api/client";
@@ -8,6 +8,9 @@ import logo from "../../assets/swastik-logo.png";
 import NotificationTicker from "./NotificationTicker";
 import NavDropdown from "./NavDropdown";
 import { useLockBodyScroll } from "../hooks/useLockBodyScroll";
+
+// Student portal (MIS) — a separate site, so it opens in a new tab.
+const STUDENT_LOGIN_URL = "https://mis.swastikcollege.edu.np/auth/login";
 
 const ALL_LINKS = [
   { to: "/", label: "Home" },
@@ -116,8 +119,8 @@ export default function Navbar() {
           />
         </Link>
 
-        {/* Desktop Navigation Links */}
-        <div className="hidden lg:flex items-center gap-3 lg:gap-6 xl:gap-8 min-w-0">
+        {/* Desktop Navigation Links (xl+ — below that the links don't fit and the mobile drawer is used) */}
+        <div className="hidden xl:flex items-center gap-6 min-w-0">
           {navLinks.map((l) =>
             l.dropdown ? (
               <NavDropdown
@@ -147,7 +150,7 @@ export default function Navbar() {
         </div>
 
         {/* Action Controls (desktop) */}
-        <div className="hidden lg:flex items-center gap-2 lg:gap-3 shrink-0">
+        <div className="hidden xl:flex items-center gap-3 shrink-0">
           <button
             onClick={toggleTheme}
             aria-label="Toggle dark mode"
@@ -155,16 +158,25 @@ export default function Navbar() {
           >
             {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
           </button>
+          <a
+            href={STUDENT_LOGIN_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 bg-[#D9383A] hover:bg-[#b92e30] text-white font-semibold text-sm px-4 py-2 rounded-full transition-colors whitespace-nowrap shrink-0"
+          >
+            <LogIn size={16} aria-hidden="true" />
+            Student Login
+          </a>
           <Link
             to="/contact"
-            className="bg-marigold hover:bg-marigold-500 text-navy-900 font-semibold text-xs lg:text-sm px-3.5 lg:px-4 py-2 rounded-full transition-colors whitespace-nowrap shrink-0"
+            className="bg-marigold hover:bg-marigold-500 text-navy-900 font-semibold text-sm px-4 py-2 rounded-full transition-colors whitespace-nowrap shrink-0"
           >
             Apply Now
           </Link>
         </div>
 
         {/* Mobile Action Controls */}
-        <div className="flex lg:hidden items-center gap-1 shrink-0">
+        <div className="flex xl:hidden items-center gap-1 shrink-0">
           <button
             onClick={toggleTheme}
             aria-label="Toggle dark mode"
@@ -184,7 +196,7 @@ export default function Navbar() {
 
       {/* Mobile Drawer Menu */}
       {open && (
-        <div className="lg:hidden border-t border-navy-100 dark:border-navy-700 bg-paper dark:bg-navy-900 px-4 pb-5 pt-2 max-h-[85vh] overflow-y-auto animate-[fadeIn_0.2s_ease-out]">
+        <div className="xl:hidden border-t border-navy-100 dark:border-navy-700 bg-paper dark:bg-navy-900 px-4 pb-5 pt-2 max-h-[85vh] overflow-y-auto animate-[fadeIn_0.2s_ease-out]">
           <div className="flex flex-col gap-1">
             {navLinks.map((l) =>
               l.dropdown ? (
@@ -248,7 +260,17 @@ export default function Navbar() {
               ),
             )}
 
-            <div className="flex justify-end pt-4 mt-1">
+            <div className="flex justify-end gap-2 pt-4 mt-1">
+              <a
+                href={STUDENT_LOGIN_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setOpen(false)}
+                className="inline-flex items-center gap-1.5 bg-[#D9383A] hover:bg-[#b92e30] text-white font-semibold text-xs px-4 py-2 rounded-full transition-colors"
+              >
+                <LogIn size={14} aria-hidden="true" />
+                Student Login
+              </a>
               <Link
                 to="/contact"
                 onClick={() => setOpen(false)}
