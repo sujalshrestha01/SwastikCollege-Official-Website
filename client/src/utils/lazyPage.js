@@ -8,6 +8,8 @@ const RELOAD_KEY = "chunk-reload";
  * reload the page once to pick up the new version instead of showing a crash.
  */
 export default function lazyPage(importer) {
+  // During build-time pre-rendering there is no browser to reload.
+  if (typeof window === "undefined") return lazy(importer);
   return lazy(() =>
     importer()
       .then((mod) => {

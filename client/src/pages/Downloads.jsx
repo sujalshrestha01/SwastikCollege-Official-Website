@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import {
   Search,
   Download as DownloadIcon,
@@ -12,7 +12,11 @@ import {
   previewFile,
 } from "../api/client";
 import { Section } from "../components/Visibility";
-import { PdfThumbnail } from "../components/PdfThumbnail";
+// The PDF library is large and only works in a browser, so it loads on its own
+// after the page is up.
+const PdfThumbnail = lazy(() =>
+  import("../components/PdfThumbnail").then((m) => ({ default: m.PdfThumbnail })),
+);
 import SEO from "../components/SEO";
 
 const CATEGORIES = [
@@ -149,7 +153,13 @@ export default function Downloads() {
                   title={`Preview ${d.title}`}
                 >
                   {isPdf ? (
-                    <PdfThumbnail url={fileUrl} />
+                    <Suspense
+                      fallback={
+                        <div className="text-xs text-navy-400">Loading preview…</div>
+                      }
+                    >
+                      <PdfThumbnail url={fileUrl} />
+                    </Suspense>
                   ) : isImage ? (
                     <img
                       src={fileUrl}

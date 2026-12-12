@@ -11,39 +11,14 @@
 import { writeFileSync } from "fs";
 import { fileURLToPath } from "url";
 import { dirname, join } from "path";
+import { staticRoutes, fetchCourses, fetchBlogs } from "./routes.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 const SITE_URL = "https://www.swastikcollege.edu.np";
-const API_URL = process.env.VITE_API_URL || "http://localhost:5000/api";
-
-const staticRoutes = [
-  { path: "/", changefreq: "weekly", priority: "1.0" },
-  { path: "/programs", changefreq: "weekly", priority: "0.9" },
-  { path: "/programs/non-credit", changefreq: "monthly", priority: "0.6" },
-  { path: "/about", changefreq: "monthly", priority: "0.8" },
-  { path: "/faculty", changefreq: "monthly", priority: "0.6" },
-  { path: "/notices", changefreq: "daily", priority: "0.8" },
-  { path: "/scholarships", changefreq: "monthly", priority: "0.6" },
-  { path: "/downloads", changefreq: "weekly", priority: "0.5" },
-  { path: "/gallery", changefreq: "monthly", priority: "0.5" },
-  { path: "/blog", changefreq: "daily", priority: "0.7" },
-  { path: "/contact", changefreq: "yearly", priority: "0.7" },
-];
-
-async function safeFetchJson(url) {
-  try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
-    if (!res.ok) return null;
-    return await res.json();
-  } catch {
-    return null;
-  }
-}
-
-function urlEntry({ path, changefreq, priority }) {
+function urlEntry({ path, changefreq, priority, lastmod }) {
   return `  <url>
-    <loc>${SITE_URL}${path}</loc>
+    <loc>${SITE_URL}${path}</loc>${lastmod ? `\n    <lastmod>${lastmod}</lastmod>` : ""}
     <changefreq>${changefreq}</changefreq>
     <priority>${priority}</priority>
   </url>`;
@@ -52,31 +27,28 @@ function urlEntry({ path, changefreq, priority }) {
 async function main() {
   const entries = [...staticRoutes];
 
-  const courses = await safeFetchJson(`${API_URL}/courses`);
-  if (Array.isArray(courses)) {
-    for (const c of courses) {
-      if (c?.slug) {
-        entries.push({
-          path: `/programs/${c.slug}`,
-          changefreq: "monthly",
-          priority: "0.7",
-        });
-      }
+  const courses = await fetchCourses();
+  for (const c of courses) {
+    if (c?.slug) {
+      entries.push({
+        path: `/programs/${c.slug}`,
+        changefreq: "monthly",
+        priority: "0.7",
+      });
     }
   }
 
-  const blogs = await safeFetchJson(`${API_URL}/blogs`);
-  const blogList = Array.isArray(blogs) ? blogs : blogs?.items;
-  if (Array.isArray(blogList)) {
-    for (const b of blogList) {
-      const slug = b?.slug || b?._id;
-      if (slug) {
-        entries.push({
-          path: `/blog/${slug}`,
-          changefreq: "monthly",
-          priority: "0.6",
-        });
-      }
+  const blogList = await fetchBlogs();
+  for (const b of blogList) {
+    const slug = b?.slug || b?._id;
+    if (slug) {
+      const updated = b?.updatedAt || b?.createdAt;
+      entries.push({
+        path: `/blog/${slug}`,
+        ...(updated && { lastmod: new Date(updated).toISOString().slice(0, 10) }),
+        changefreq: "monthly",
+        priority: "0.6",
+      });
     }
   }
 
@@ -89,7 +61,7 @@ ${entries.map(urlEntry).join("\n")}
   const outPath = join(__dirname, "..", "public", "sitemap.xml");
   writeFileSync(outPath, xml, "utf-8");
   console.log(
-    `sitemap.xml written with ${entries.length} URLs (${courses ? courses.length : 0} courses, ${blogList ? blogList.length : 0} blog posts).`,
+    `sitemap.xml written with ${entries.length} URLs (${courses.length} courses, ${blogList.length} blog posts).`,
   );
 }
 

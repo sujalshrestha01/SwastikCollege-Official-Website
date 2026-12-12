@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { getGalleryEvents, resolveImageUrl } from "../api/client";
 import { Section } from "../components/Visibility";
+import SEO from "../components/SEO";
 
 const CATEGORIES = ["All", "Events", "Academics", "Sports", "Campus"];
 
@@ -64,6 +65,12 @@ export default function Gallery() {
   };
 
   return (
+    <>
+    <SEO
+      title="Photo Gallery — Campus Life & Events"
+      description="Photos of campus life, events, academics and sports at Swastik College, a TU-affiliated BSc. CSIT and BCA college in the Kathmandu Valley."
+      path="/gallery"
+    />
     <section className="py-16 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen transition-colors duration-300">
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
         {/* Header */}
@@ -281,5 +288,6 @@ export default function Gallery() {
         )}
       </div>
     </section>
+    </>
   );
 }
