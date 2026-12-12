@@ -13,23 +13,29 @@ const ALLOWED_IFRAME_HOSTS = [
   "player.vimeo.com",
 ];
 
-DOMPurify.addHook("uponSanitizeElement", (node, data) => {
-  if (data.tagName !== "iframe") return;
-  let host = "";
-  try {
-    const url = new URL(node.getAttribute("src") || "");
-    if (url.protocol === "https:") host = url.hostname;
-  } catch {
-    // invalid/relative src — treated as not allowed
-  }
-  if (!ALLOWED_IFRAME_HOSTS.includes(host)) node.remove();
-});
+// DOMPurify needs a browser DOM. During build-time pre-rendering there is none,
+// so rich text is left out of the static HTML and filled in by the browser.
+const canSanitize = typeof window !== "undefined" && DOMPurify.isSupported;
 
-DOMPurify.addHook("afterSanitizeAttributes", (node) => {
-  if (node.tagName === "A" && node.getAttribute("target") === "_blank") {
-    node.setAttribute("rel", "noopener noreferrer");
-  }
-});
+if (canSanitize) {
+  DOMPurify.addHook("uponSanitizeElement", (node, data) => {
+    if (data.tagName !== "iframe") return;
+    let host = "";
+    try {
+      const url = new URL(node.getAttribute("src") || "");
+      if (url.protocol === "https:") host = url.hostname;
+    } catch {
+      // invalid/relative src — treated as not allowed
+    }
+    if (!ALLOWED_IFRAME_HOSTS.includes(host)) node.remove();
+  });
+
+  DOMPurify.addHook("afterSanitizeAttributes", (node) => {
+    if (node.tagName === "A" && node.getAttribute("target") === "_blank") {
+      node.setAttribute("rel", "noopener noreferrer");
+    }
+  });
+}
 
 const CONFIG = {
   USE_PROFILES: { html: true },
@@ -39,6 +45,6 @@ const CONFIG = {
 };
 
 export function sanitizeHtml(html) {
-  if (typeof html !== "string" || !html) return "";
+  if (typeof html !== "string" || !html || !canSanitize) return "";
   return DOMPurify.sanitize(html, CONFIG);
 }
