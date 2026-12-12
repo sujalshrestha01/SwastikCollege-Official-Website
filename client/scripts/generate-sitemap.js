@@ -15,7 +15,7 @@ import { staticRoutes, fetchCourses, fetchBlogs } from "./routes.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
-const SITE_URL = "https://www.swastikcollege.edu.np";
+const SITE_URL = "https://swastikcollege.edu.np";
 function urlEntry({ path, changefreq, priority, lastmod }) {
   return `  <url>
     <loc>${SITE_URL}${path}</loc>${lastmod ? `\n    <lastmod>${lastmod}</lastmod>` : ""}
