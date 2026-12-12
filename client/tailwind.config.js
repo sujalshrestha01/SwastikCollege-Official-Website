@@ -44,9 +44,9 @@ export default {
         paper: '#F6F7FB',
       },
       fontFamily: {
-        display: ['"Fraunces"', 'serif'],
-        sans: ['"Inter"', 'sans-serif'],
-        mono: ['"JetBrains Mono"', 'monospace'],
+        display: ['"Fraunces Variable"', 'serif'],
+        sans: ['"Inter Variable"', 'sans-serif'],
+        mono: ['"JetBrains Mono Variable"', 'monospace'],
       },
     },
   },
