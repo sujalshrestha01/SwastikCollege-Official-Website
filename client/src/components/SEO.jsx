@@ -5,7 +5,7 @@ import { Helmet } from "react-helmet-async";
  * domain before going live (also update it in index.html, robots.txt,
  * sitemap generation and vercel.json if you add redirects).
  */
-export const SITE_URL = "https://www.swastikcollege.edu.np";
+export const SITE_URL = "https://swastikcollege.edu.np";
 export const SITE_NAME = "Swastik College";
 export const DEFAULT_OG_IMAGE = `${SITE_URL}/og-image.jpg`;
 

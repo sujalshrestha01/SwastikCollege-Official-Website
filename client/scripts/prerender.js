@@ -72,7 +72,7 @@ for (const { path } of staticRoutes) {
 
 // Detail pages load their data in the browser, so give them the right head
 // tags from the API and let the app fill in the content.
-const SITE_URL = "https://www.swastikcollege.edu.np";
+const SITE_URL = "https://swastikcollege.edu.np";
 const API_ORIGIN = (process.env.VITE_API_URL || "http://localhost:5000/api").replace(/\/api\/?$/, "");
 const absolute = (src) =>
   !src ? undefined : /^https?:\/\//i.test(src) ? src : `${API_ORIGIN}${src.startsWith("/") ? "" : "/"}${src}`;
