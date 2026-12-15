@@ -57,6 +57,7 @@ export default function AdminLogin() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              placeholder="Username"
             />
           </Field>
           <Field label="Password">
