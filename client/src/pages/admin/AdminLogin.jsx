@@ -57,7 +57,6 @@ export default function AdminLogin() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="admin@swastikcollege.edu.np"
             />
           </Field>
           <Field label="Password">

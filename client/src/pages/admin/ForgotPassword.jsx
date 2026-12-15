@@ -53,7 +53,6 @@ export default function ForgotPassword() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="admin@swastikcollege.edu.np"
               />
             </Field>
             <Button type="submit" disabled={loading} className="w-full justify-center">
