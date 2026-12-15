@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { Download, GraduationCap } from "lucide-react";
+import { Download, Eye, GraduationCap } from "lucide-react";
 import {
   getPublications,
   resolveImageUrl,
   downloadFile,
+  previewFile,
 } from "../api/client";
 import { Section } from "../components/Visibility";
 import SEO from "../components/SEO";
@@ -26,6 +27,13 @@ export default function Publications() {
     } finally {
       setDownloadingId(null);
     }
+  }
+
+  // Opens the document in a new tab (same approach as Journals/Downloads).
+  function handlePreview(item) {
+    previewFile(item.fileUrl).catch((err) =>
+      console.error("Preview failed:", err.message),
+    );
   }
 
   const sorted = useMemo(
@@ -67,7 +75,7 @@ export default function Publications() {
             {sorted.map((item) => (
               <div
                 key={item._id}
-                className="flex items-start justify-between gap-4 p-4 rounded-2xl border border-navy-100 dark:border-navy-700 bg-white dark:bg-navy-800"
+                className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 sm:gap-4 p-4 rounded-2xl border border-navy-100 dark:border-navy-700 bg-white dark:bg-navy-800"
               >
                 <div className="min-w-0">
                   <span className="text-xs font-mono uppercase tracking-wide text-marigold-500">
@@ -83,15 +91,25 @@ export default function Publications() {
                     </p>
                   )}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => handleDownload(item)}
-                  disabled={downloadingId === item._id}
-                  className="shrink-0 inline-flex items-center gap-1.5 text-xs font-medium text-navy-600 dark:text-navy-100 border border-navy-100 dark:border-navy-700 px-3 py-1.5 rounded-full hover:bg-[#D9383A] hover:text-white dark:hover:bg-[#1E3A8A] hover:border-transparent transition-colors disabled:opacity-60"
-                >
-                  <Download size={13} />
-                  {downloadingId === item._id ? "…" : "Download"}
-                </button>
+                <div className="flex gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handlePreview(item)}
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-navy-600 dark:text-navy-100 border border-navy-100 dark:border-navy-700 px-3 py-1.5 rounded-full hover:bg-navy-100 dark:hover:bg-navy-700 transition-colors"
+                  >
+                    <Eye size={13} />
+                    View
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDownload(item)}
+                    disabled={downloadingId === item._id}
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-navy-600 dark:text-navy-100 border border-navy-100 dark:border-navy-700 px-3 py-1.5 rounded-full hover:bg-[#D9383A] hover:text-white dark:hover:bg-[#1E3A8A] hover:border-transparent transition-colors disabled:opacity-60"
+                  >
+                    <Download size={13} />
+                    {downloadingId === item._id ? "…" : "Download"}
+                  </button>
+                </div>
               </div>
             ))}
           </div>
